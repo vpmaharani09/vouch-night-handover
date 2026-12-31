@@ -53,6 +53,13 @@ AI assistance before the start time:
 - Tests use `fetch` against a real listener, so no HTTP test library is added.
 - AI mistake, found in a local production run: the first error handler logged the raw body of
   malformed requests, including guest data. Fixed before commit, with a test.
+- Planned, not built: greetings and the intro note will be listed as
+  `no_operational_content`, even from tonight, so they stay visible without becoming items.
+- An outage mentioned only to explain a handwritten log is not a reported problem; one that
+  still affects guests or operations stays an item.
+- Planned, not built: omitted no-content entries get no undated warning.
+- Limit: code will reject `no_operational_content` for excerpts with a digit, but spotting a
+  reported problem without a digit depends on the model.
 
 ## Skipped
 

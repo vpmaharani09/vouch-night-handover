@@ -1,38 +1,60 @@
 {
-  "2026-05-29": [
-    { "topic": "208 safe", "priority": "act", "state": "still_open", "events": [], "prose": ["208 房的客人刚才下来说房间的保险箱打不开了"] },
-    { "topic": "unscanned passports", "priority": "act", "state": "still_open", "events": ["evt_0001", "evt_0003", "evt_0009"], "prose": [] },
-    { "topic": "205 occupancy", "priority": "act", "state": "still_open", "events": ["evt_0024"], "prose": ["noticed 205 had the door ajar"] },
-    { "topic": "309 deposit", "priority": "act", "state": "still_open", "events": ["evt_0006", "evt_0007"], "prose": ["309 — the guy with the deposit issue from Tuesday is still not settled"] },
-    { "topic": "220 refund and invoice", "priority": "act", "state": "new_tonight", "events": ["evt_0017"], "prose": [] },
-    { "topic": "312 no-show dispute", "priority": "pending", "state": "new_tonight", "events": ["evt_0010", "evt_0012"], "prose": ["312 那个 no-show"] },
-    { "topic": "112 aircon", "priority": "pending", "state": "still_open", "events": ["evt_0002"], "prose": ["Room 112 aircon — maintenance finally came to look at it tonight"] },
-    { "topic": "309 booking name", "priority": "pending", "state": "still_open", "events": ["evt_0006"], "prose": [] },
-    { "topic": "breakfast complaint", "priority": "pending", "state": "new_tonight", "events": ["evt_0015"], "prose": [] },
-    { "topic": "301 unwell guest", "priority": "pending", "state": "new_tonight", "events": ["evt_0016"], "prose": [] },
-    { "topic": "leak near 215", "priority": "fyi", "state": "newly_resolved", "events": ["evt_0008", "evt_0013"], "prose": ["The leak in the 2nd floor corridor (near 215) got worse tonight"] },
-    { "topic": "wifi complaint", "priority": "fyi", "state": "still_open", "events": [], "prose": ["complaining the wifi kept dropping"] },
-    { "topic": "coffee machine", "priority": "fyi", "state": "still_open", "events": [], "prose": ["Coffee machine in the back is acting up"] }
-  ],
-  "2026-05-30": [
-    { "topic": "unscanned passports", "priority": "act", "state": "still_open", "events": ["evt_0001", "evt_0003", "evt_0009", "evt_0019"], "prose": [] },
-    { "topic": "309 deposit", "priority": "act", "state": "still_open", "events": ["evt_0006", "evt_0007", "evt_0014"], "prose": ["309 — the guy with the deposit issue from Tuesday is still not settled"] },
-    { "topic": "205 occupancy", "priority": "act", "state": "still_open", "events": ["evt_0024"], "prose": ["noticed 205 had the door ajar"] },
-    { "topic": "208 safe", "priority": "act", "state": "still_open", "events": [], "prose": ["208 房的客人刚才下来说房间的保险箱打不开了"] },
-    { "topic": "220 refund and invoice", "priority": "act", "state": "still_open", "events": ["evt_0017"], "prose": [] },
-    { "topic": "112 aircon", "priority": "pending", "state": "still_open", "events": ["evt_0002", "evt_0018"], "prose": ["Room 112 aircon — maintenance finally came to look at it tonight"] },
-    { "topic": "312 no-show dispute", "priority": "pending", "state": "still_open", "events": ["evt_0010", "evt_0012"], "prose": ["312 那个 no-show"] },
-    { "topic": "309 booking name", "priority": "pending", "state": "still_open", "events": ["evt_0006"], "prose": [] },
-    { "topic": "breakfast complaint", "priority": "pending", "state": "still_open", "events": ["evt_0015"], "prose": [] },
-    { "topic": "301 unwell guest", "priority": "pending", "state": "still_open", "events": ["evt_0016"], "prose": [] },
-    { "topic": "226 damage charge", "priority": "pending", "state": "new_tonight", "events": ["evt_0023"], "prose": [] },
-    { "topic": "214 guest note", "priority": "pending", "state": "new_tonight", "events": ["evt_0026"], "prose": [] },
-    { "topic": "108 late arrival", "priority": "fyi", "state": "new_tonight", "events": ["evt_0020"], "prose": [] },
-    { "topic": "305 noise", "priority": "fyi", "state": "new_tonight", "events": ["evt_0021"], "prose": [] },
-    { "topic": "117 parcel", "priority": "fyi", "state": "new_tonight", "events": ["evt_0022"], "prose": [] },
-    { "topic": "230 no deposit", "priority": "fyi", "state": "new_tonight", "events": ["evt_0025"], "prose": [] },
-    { "topic": "leak near 215", "priority": "fyi", "state": "resolved_earlier", "events": ["evt_0008", "evt_0013"], "prose": ["The leak in the 2nd floor corridor (near 215) got worse tonight"] },
-    { "topic": "wifi complaint", "priority": "fyi", "state": "still_open", "events": [], "prose": ["complaining the wifi kept dropping"] },
-    { "topic": "coffee machine", "priority": "fyi", "state": "still_open", "events": [], "prose": ["Coffee machine in the back is acting up"] }
-  ]
+  "2026-05-29": {
+    "items": [
+      { "topic": "208 safe", "priority": "act", "state": "still_open", "events": [], "prose": ["208 房的客人刚才下来说房间的保险箱打不开了"] },
+      { "topic": "unscanned passports", "priority": "act", "state": "still_open", "events": ["evt_0001", "evt_0003", "evt_0009"], "prose": [] },
+      { "topic": "205 occupancy", "priority": "act", "state": "still_open", "events": ["evt_0024"], "prose": ["noticed 205 had the door ajar"] },
+      { "topic": "309 deposit", "priority": "act", "state": "still_open", "events": ["evt_0006", "evt_0007"], "prose": ["309 — the guy with the deposit issue from Tuesday is still not settled"] },
+      { "topic": "220 refund and invoice", "priority": "act", "state": "new_tonight", "events": ["evt_0017"], "prose": [] },
+      { "topic": "312 no-show dispute", "priority": "pending", "state": "new_tonight", "events": ["evt_0010", "evt_0012"], "prose": ["312 那个 no-show"] },
+      { "topic": "112 aircon", "priority": "pending", "state": "still_open", "events": ["evt_0002"], "prose": ["Room 112 aircon — maintenance finally came to look at it tonight"] },
+      { "topic": "309 booking name", "priority": "pending", "state": "still_open", "events": ["evt_0006"], "prose": [] },
+      { "topic": "breakfast complaint", "priority": "pending", "state": "new_tonight", "events": ["evt_0015"], "prose": [] },
+      { "topic": "301 unwell guest", "priority": "pending", "state": "new_tonight", "events": ["evt_0016"], "prose": [] },
+      { "topic": "leak near 215", "priority": "fyi", "state": "newly_resolved", "events": ["evt_0008", "evt_0013"], "prose": ["The leak in the 2nd floor corridor (near 215) got worse tonight"] },
+      { "topic": "wifi complaint", "priority": "fyi", "state": "still_open", "events": [], "prose": ["complaining the wifi kept dropping"] },
+      { "topic": "coffee machine", "priority": "fyi", "state": "still_open", "events": [], "prose": ["Coffee machine in the back is acting up"] }
+    ],
+    "omitted": [
+      { "reason": "routine_closed", "event": "evt_0004" },
+      { "reason": "routine_closed", "event": "evt_0005" },
+      { "reason": "routine_closed", "event": "evt_0011" },
+      { "reason": "routine_closed", "prose": "One late check-in around 1am, gentleman in 210" },
+      { "reason": "no_operational_content", "prose": "Some nights the front-desk system is down" },
+      { "reason": "no_operational_content", "prose": "Hi all, covering tonight, system was down" },
+      { "reason": "no_operational_content", "prose": "Few things to pass on:" }
+    ]
+  },
+  "2026-05-30": {
+    "items": [
+      { "topic": "unscanned passports", "priority": "act", "state": "still_open", "events": ["evt_0001", "evt_0003", "evt_0009", "evt_0019"], "prose": [] },
+      { "topic": "309 deposit", "priority": "act", "state": "still_open", "events": ["evt_0006", "evt_0007", "evt_0014"], "prose": ["309 — the guy with the deposit issue from Tuesday is still not settled"] },
+      { "topic": "205 occupancy", "priority": "act", "state": "still_open", "events": ["evt_0024"], "prose": ["noticed 205 had the door ajar"] },
+      { "topic": "208 safe", "priority": "act", "state": "still_open", "events": [], "prose": ["208 房的客人刚才下来说房间的保险箱打不开了"] },
+      { "topic": "220 refund and invoice", "priority": "act", "state": "still_open", "events": ["evt_0017"], "prose": [] },
+      { "topic": "112 aircon", "priority": "pending", "state": "still_open", "events": ["evt_0002", "evt_0018"], "prose": ["Room 112 aircon — maintenance finally came to look at it tonight"] },
+      { "topic": "312 no-show dispute", "priority": "pending", "state": "still_open", "events": ["evt_0010", "evt_0012"], "prose": ["312 那个 no-show"] },
+      { "topic": "309 booking name", "priority": "pending", "state": "still_open", "events": ["evt_0006"], "prose": [] },
+      { "topic": "breakfast complaint", "priority": "pending", "state": "still_open", "events": ["evt_0015"], "prose": [] },
+      { "topic": "301 unwell guest", "priority": "pending", "state": "still_open", "events": ["evt_0016"], "prose": [] },
+      { "topic": "226 damage charge", "priority": "pending", "state": "new_tonight", "events": ["evt_0023"], "prose": [] },
+      { "topic": "214 guest note", "priority": "pending", "state": "new_tonight", "events": ["evt_0026"], "prose": [] },
+      { "topic": "108 late arrival", "priority": "fyi", "state": "new_tonight", "events": ["evt_0020"], "prose": [] },
+      { "topic": "305 noise", "priority": "fyi", "state": "new_tonight", "events": ["evt_0021"], "prose": [] },
+      { "topic": "117 parcel", "priority": "fyi", "state": "new_tonight", "events": ["evt_0022"], "prose": [] },
+      { "topic": "230 no deposit", "priority": "fyi", "state": "new_tonight", "events": ["evt_0025"], "prose": [] },
+      { "topic": "leak near 215", "priority": "fyi", "state": "resolved_earlier", "events": ["evt_0008", "evt_0013"], "prose": ["The leak in the 2nd floor corridor (near 215) got worse tonight"] },
+      { "topic": "wifi complaint", "priority": "fyi", "state": "still_open", "events": [], "prose": ["complaining the wifi kept dropping"] },
+      { "topic": "coffee machine", "priority": "fyi", "state": "still_open", "events": [], "prose": ["Coffee machine in the back is acting up"] }
+    ],
+    "omitted": [
+      { "reason": "routine_closed", "event": "evt_0004" },
+      { "reason": "routine_closed", "event": "evt_0005" },
+      { "reason": "routine_closed", "event": "evt_0011" },
+      { "reason": "routine_closed", "prose": "One late check-in around 1am, gentleman in 210" },
+      { "reason": "no_operational_content", "prose": "Some nights the front-desk system is down" },
+      { "reason": "no_operational_content", "prose": "Hi all, covering tonight, system was down" },
+      { "reason": "no_operational_content", "prose": "Few things to pass on:" }
+    ]
+  }
 }

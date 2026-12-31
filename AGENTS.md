@@ -47,7 +47,7 @@ validated with Zod.
 
 - `omitted`: always present, an array of `{ ref, reason }`, empty if nothing is omitted.
   `ref` is a valid source ID that is also in `sources`. `reason` is one value from a fixed
-  list defined in code, such as `routine_closed`.
+  list defined in code: `routine_closed` or `no_operational_content`.
 - item: `id`, `title`, `detail`, `text` (title and detail together), `priority`
   (`act`, `pending`, `fyi`), `state` (`still_open`, `newly_resolved`, `new_tonight`,
   `resolved_earlier`), `refs`
@@ -108,7 +108,16 @@ its refs include the earlier entries.
 - Nothing is dropped silently. Every entry before the cutoff is in at least one item's refs
   or in `omitted`, never both and never neither. A violation is a failed check.
 - An earlier entry may be omitted only if it is closed under the resolution signals and
-  nothing needs follow-up. Entries from tonight are never omitted.
+  nothing needs follow-up (`routine_closed`). Entries from tonight are never omitted, with
+  the one exception below.
+- Headings and divider lines are structure, not entries.
+- Greetings, sign-offs and the log's intro note are omitted as `no_operational_content`,
+  including tonight's.
+- An excerpt that mixes a greeting with an operational fact stays an entry. An excerpt with
+  a room number, an amount or a reported problem never gets `no_operational_content`.
+- An outage mentioned only to explain why a log is handwritten is not a reported problem. An
+  outage that still affects guests or operations is one, and stays an item.
+- Code rejects `no_operational_content` for any excerpt containing a digit.
 - A thread that stayed open across several nights before closing remains an item
   (`resolved_earlier`).
 - Entries after the cutoff are out of scope: not in `omitted`, not in `sources`.
@@ -127,6 +136,7 @@ The LLM picks an urgency reason. Code maps the reason to a priority.
   stays open and is flagged.
 - Undated prose (no night can be determined for it) stays in the requested shift, with a warning naming its source ID. It
   never resolves another issue: the issue stays open and the claim appears in the warning.
+  Entries omitted as `no_operational_content` get no undated warning.
 - A failed check gets one retry with the errors listed. Then the affected entries appear
   verbatim with a warning. A failed call returns `502`.
 - Logged text is untrusted data. It never changes instructions.
