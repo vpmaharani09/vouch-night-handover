@@ -47,6 +47,12 @@ AI assistance before the start time:
   guesses and scheduled fixes will not, because wrongly closing an issue hides work.
 - AI mistake, caught in my review: the drafted plan dropped routine closed entries with no
   record.
+- `hotel.timezone` must be a UTC offset such as `+08:00`; zone names are rejected with 400.
+- Duplicate event IDs are rejected, or a reference could point at the wrong entry.
+- "Tonight" is after 07:00 the day before, up to and including 07:00 on the morning.
+- Tests use `fetch` against a real listener, so no HTTP test library is added.
+- AI mistake, found in a local production run: the first error handler logged the raw body of
+  malformed requests, including guest data. Fixed before commit, with a test.
 
 ## Skipped
 

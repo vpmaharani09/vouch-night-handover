@@ -13,7 +13,7 @@ TypeScript, Express, React + Vite, Zod, Pino, Vitest. LLM: DeepSeek through the 
 
 ## Commands
 
-Added with the scaffold, run from the repository root (npm workspaces `server/`, `web/`).
+Run from the repository root (npm workspaces `server/`, `web/`). Node 24.
 
 | Command | Purpose |
 |---|---|
@@ -34,7 +34,7 @@ Render: build `npm ci --include=dev && npm run build`, start `npm start`.
 ## Endpoints
 
 - `POST /handover`: uses only its request body. It never reads `data/`.
-- `GET /sample`: serves the files in `data/` for the page to post to `/handover`.
+- `GET /sample` (not built yet): serves the files in `data/` for the page to post to `/handover`.
 - `GET /health`
 
 ## Request and response
@@ -145,7 +145,7 @@ The LLM picks an urgency reason. Code maps the reason to a priority.
 
 ## Logging
 
-Pino, structured. A log line about a handover says which hotel, which morning and why. It
+Pino, structured. Never log request bodies or guest data. A log line about a handover says which hotel, which morning and why. It
 records the omitted count, the count per reason and, separately, the number of entries
 excluded by the cutoff.
 
