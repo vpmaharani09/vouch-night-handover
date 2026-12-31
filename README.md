@@ -21,9 +21,7 @@ node -e 'const fs=require("fs");const {hotel,events}=JSON.parse(fs.readFileSync(
 
 Change `morningDate` to `2026-05-29` for the previous morning.
 
-**Cold start:** on Render's free plan the service stops after 15 minutes without traffic, and the next
-request takes about a minute. A new handover then takes about 10 to 20 seconds; a repeated request
-is served from a cache.
+A new handover takes about 10 to 20 seconds; a repeated request is served from a cache.
 
 ## API
 
