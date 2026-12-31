@@ -38,6 +38,7 @@ Render: build `npm ci --include=dev && npm run build`, start `npm start`.
 - `POST /handover`: uses only its request body. It never reads `data/`.
 - `GET /sample`: serves the files in `data/` for the page to post to `/handover`.
 - `GET /health`
+- `POST /handover` has a 1 MB body limit and a per-caller rate limit (429).
 
 ## Request and response
 
@@ -50,7 +51,7 @@ validated with Zod.
 - `omitted`: always present, an array of `{ ref, reason }`, empty if nothing is omitted.
   `ref` is a valid source ID that is also in `sources`. `reason` is one value from a fixed
   list defined in code: `routine_closed` or `no_operational_content`.
-- item: `id`, `title`, `detail`, `text` (title and detail together), `priority`
+- item: `id`, `title`, `detail`, optional `nextStep`, `text` (title and detail together), `priority`
   (`act`, `pending`, `fyi`), `state` (`still_open`, `newly_resolved`, `new_tonight`,
   `resolved_earlier`), `refs`
 - `sources[id]`: `text` (verbatim original), `label`, optional `translation`, `loggedAt`,
@@ -90,6 +91,10 @@ unless the signal is `none`.
   description contradicts that or only assumes it. Then the thread stays open and a
   warning is added.
 - If it is unclear, treat it as not done.
+- A quote that says the work is not done, a guest's claim or a guest's note is never
+  `reported_done`. Code checks this.
+- Events and prose from the same night have no known order. A completion in one and an open report
+  in the other keep the thread open, with a warning.
 - Later evidence that the problem is back or disputed reopens the thread.
 
 ### State
@@ -151,6 +156,7 @@ The LLM picks an urgency reason. Code maps the reason to a priority. A closed it
   computes the deadline, or warns that there is none.
 - Code attaches the check-in event and its time to every unfinished registration item. Until a
   cited entry states a time limit, the item never states or implies a deadline.
+- A stay is used only when the check-in entry itself states the number of nights.
 - Code adds the booked stay to items about a departure, money before departure or occupancy.
 - In titles and details, relative dates stay as written, with the time they were written. When
   "tomorrow" or a coming weekday has one possible meaning, code adds the calendar date. Code warns

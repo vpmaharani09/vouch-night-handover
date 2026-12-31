@@ -10,6 +10,7 @@ export const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|ju
 export const DATE = new RegExp(
   WEEKDAY +
     "(?:\\b(?<isoY>\\d{4})-(?<isoM>\\d{2})-(?<isoD>\\d{2})\\b" +
+    "|\\b(?<d3>\\d{1,2})[/.-](?<m3>\\d{1,2})[/.-](?<y3>\\d{4})\\b" +
     `|\\b(?<d1>\\d{1,2})(?:st|nd|rd|th)?\\s+(?<m1>${MONTH})(?:,?\\s+(?<y1>\\d{4}))?` +
     `|\\b(?<m2>${MONTH})\\s+(?<d2>\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(?<y2>\\d{4}))?)`,
   "gi",
@@ -27,10 +28,10 @@ export interface HeadingDate {
 export function readDate({ groups }: RegExpMatchArray): HeadingDate {
   const g = groups!;
   const monthName = (g.m1 ?? g.m2)?.slice(0, 3).toLowerCase();
-  const year = g.isoY ?? g.y1 ?? g.y2;
+  const year = g.isoY ?? g.y1 ?? g.y2 ?? g.y3;
   return {
-    month: monthName ? MONTHS.indexOf(monthName) + 1 : Number(g.isoM),
-    day: Number(g.isoD ?? g.d1 ?? g.d2),
+    month: monthName ? MONTHS.indexOf(monthName) + 1 : Number(g.isoM ?? g.m3),
+    day: Number(g.isoD ?? g.d1 ?? g.d2 ?? g.d3),
     year: year ? Number(year) : undefined,
     weekday: g.weekday ? WEEKDAYS.indexOf(g.weekday.slice(0, 3).toLowerCase()) : undefined,
   };
@@ -54,6 +55,13 @@ function resolveDate(date: HeadingDate, morning: number) {
     .sort((a, b) => Math.abs(a - morning) - Math.abs(b - morning))[0];
 }
 
+// "27-28 May 2026" names both dates, so the shared month is written out for each.
+const RANGE = "(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:[-–—/&,→]|to|and)\\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\\s+)?(\\d{1,2})(?:st|nd|rd|th)?";
+const DAYS_THEN_MONTH = new RegExp(`(?<![\\d:/.-])${RANGE}\\s*(\\s${MONTH}|/\\d{1,2}/\\d{4})`, "gi");
+const MONTH_THEN_DAYS = new RegExp(`\\b(${MONTH})\\s+${RANGE}(?!\\d)`, "gi");
+const expandRanges = (heading: string) =>
+  heading.replace(DAYS_THEN_MONTH, "$1$3 to $2$3").replace(MONTH_THEN_DAYS, "$1 $2 to $1 $3");
+
 // A night is named by the date of the morning that ends it.
 function headingNight(heading: string, matches: RegExpMatchArray[], morning: number) {
   const dates = matches.map(readDate);
@@ -62,6 +70,8 @@ function headingNight(heading: string, matches: RegExpMatchArray[], morning: num
 
   if (dates.length === 1 && times[0] !== undefined) {
     const lead = heading.slice(0, matches[0].index);
+    // Another day number means the heading may name a different night. Clock times do not count.
+    if (/\d/.test(lead.replace(/\d{1,2}[:.]\d{2}/g, ""))) return null;
     if (/\bmorning\b/i.test(lead)) end = times[0];
     else if (/\b(night|shift|overnight)\b/i.test(lead)) end = times[0] + DAY_MS;
   } else if (dates.length === 2) {
@@ -111,7 +121,8 @@ export function splitProse(proseText: string, morningDate: string): Excerpt[] {
       flush();
     } else if (heading) {
       flush();
-      const [, marks, title] = heading;
+      const marks = heading[1];
+      const title = expandRanges(heading[2]);
       const dates = [...title.matchAll(DATE)];
       if (dates.length > 0) {
         night = headingNight(title, dates, morning);

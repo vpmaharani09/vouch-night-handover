@@ -30,6 +30,43 @@ describe("state", () => {
   });
 });
 
+describe("reopening", () => {
+  const routine = (id: string, localTime: string) => step(event(id, localTime, "Checked in.", { status: "resolved" }), "none");
+  const problem = step(event("e3", "2026-05-29 03:00", "Lamp broken.", { status: "pending" }), "open");
+
+  it("does not call a problem reopened when it was never open before", () => {
+    expect(resolveThread([routine("e1", "2026-05-26 23:00"), routine("e2", "2026-05-28 01:00"), problem], MORNING)).toMatchObject({
+      state: "new_tonight",
+      reopenedTonight: false,
+    });
+  });
+});
+
+describe("order within one night", () => {
+  const reported = step(event("e1", "2026-05-29 01:00", "Lobby lift stuck."), "open", "Lobby lift");
+  const fixedEvent = step(event("e2", "2026-05-29 02:00", "Lobby lift fixed.", { status: "resolved" }), "reported_done", "Lobby lift");
+  const log = (signal: Step["signal"], id = "p1", morning = MORNING) => step(prose(id, morning, "Lobby lift."), signal, "Lobby lift");
+
+  it.each<[string, Step[]]>([
+    ["an open event and a completion in the log", [reported, log("reported_done")]],
+    ["a completed event and an open report in the log", [fixedEvent, log("open")]],
+  ])("stays open with a warning for %s", (_name, steps) => {
+    const result = resolveThread(steps, MORNING);
+
+    expect(result.open).toBe(true);
+    expect(result.warnings.join()).toContain("order");
+  });
+
+  it("closes when both sources end with a completion", () => {
+    expect(resolveThread([reported, fixedEvent, log("reported_done")], MORNING).open).toBe(false);
+  });
+
+  it("closes when the log is from a later night", () => {
+    const earlier = step(event("e1", "2026-05-28 01:00", "Lobby lift stuck."), "open", "Lobby lift");
+    expect(resolveThread([earlier, log("reported_done")], MORNING).state).toBe("newly_resolved");
+  });
+});
+
 describe("what can close a thread", () => {
   const open = step(prose("p1", "2026-05-27", "Lift in lobby stuck."), "open", "Lift in lobby");
 

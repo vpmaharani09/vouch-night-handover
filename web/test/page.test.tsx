@@ -47,10 +47,17 @@ describe("page", () => {
   });
 
   it("warns about an empty feed instead of showing empty sections", () => {
-    const page = render(ready({ ...handover, items: [], sources: {} }));
+    const page = render(ready({ ...handover, items: [], sources: {}, warnings: ["No input received; verify the feed."] }));
 
     expect(page).toContain("No input received; verify the feed.");
     expect(page).not.toContain("No items");
+  });
+
+  it("gives the reason from the API when nothing could be used", () => {
+    const page = render(ready({ ...handover, items: [], sources: {}, warnings: ["All 2 entries were logged after the cutoff."] }));
+
+    expect(page).toContain("All 2 entries were logged after the cutoff.");
+    expect(page).not.toContain("No input received");
   });
 
   it("shows sources only for the open item", () => {
@@ -60,6 +67,24 @@ describe("page", () => {
     expect(page).toContain('aria-expanded="true"');
     expect(page).toContain("e1 · 12 Mar 2026, 02:30 · Room 12");
     expect(page).toContain("Machine translation");
+  });
+
+  it("keeps a collapsed row to the title and next step, and shows the full detail when open", () => {
+    const detail = "A safe will not open. The guest leaves soon. Next step: Call a locksmith.";
+    const data = { ...handover, items: [{ ...handover.items[0], detail, nextStep: "Call a locksmith." }] };
+
+    const collapsed = render(ready(data));
+    expect(collapsed).toContain("Next step: Call a locksmith.");
+    expect(collapsed).not.toContain("The guest leaves soon.");
+    expect(render(ready(data), "item_1")).toContain(detail);
+  });
+
+  it.each([
+    ["Mr. Chen left at 05:30. He owes SGD 100.", "Mr. Chen left at 05:30."],
+    ["保险箱打不开。客人要退房。", "保险箱打不开。"],
+    ["No full stop here", "No full stop here"],
+  ])("shows the first sentence when there is no next step: %s", (detail, first) => {
+    expect(render(ready({ ...handover, items: [{ ...handover.items[0], detail }] }))).toContain(`>${first}</span>`);
   });
 
   it("renders HTML in source text as plain text", () => {

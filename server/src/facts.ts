@@ -59,6 +59,16 @@ function extract(text: string) {
   return facts;
 }
 
+// Hours written without minutes or am/pm. A bare number is a count, not a time.
+const WHOLE_HOUR = /(?<!\d)(\d{1,2})\s*(?:点|點|时|時|o['’]?clock)|\b(?:jam|pukul)\s+(\d{1,2})(?!\d)/giu;
+
+// Latin words are compared whole, so "Chen" is not found in "kitchen". Scripts without spaces have no such words.
+const wordsIn = (text: string) =>
+  new Set((text.match(/[\p{Script=Latin}\p{N}]+(?:['’-][\p{Script=Latin}\p{N}]+)*/gu) ?? []).flatMap((word) => {
+    const base = word.replace(/['’]s$/i, "");
+    return [base, ...base.split("-")].map(compact);
+  }));
+
 interface Evidence {
   cited: Entry[];
   translations: string[];
@@ -91,6 +101,9 @@ export function ungroundedFacts(text: string, { cited, translations, everyone, h
     for (const date of source.dates) source.weekdays.add(WEEKDAYS[new Date(`${year}-${date}T00:00:00Z`).getUTCDay()]);
   }
 
+  const hours = new Set(
+    cited.flatMap((entry) => [...entry.text.matchAll(WHOLE_HOUR)].map(([, before, after]) => Number(before ?? after) % 12)),
+  );
   const amountValues = new Set([...source.amounts].map((amount) => amount.split(" ")[1]));
   const missing: string[] = [];
   const report = (values: Set<string>, supported: (value: string) => boolean) => {
@@ -103,8 +116,9 @@ export function ungroundedFacts(text: string, { cited, translations, everyone, h
   report(said.weekdays, (day) => source.weekdays.has(day) || translated.weekdays.has(day));
   report(said.times, (time) => {
     const hour = Number(time.slice(0, 2));
-    const wholeHour = time.endsWith(":00") && (source.numbers.has(String(hour)) || source.numbers.has(String(hour % 12 || 12)));
-    return source.times.has(time) || wholeHour;
+    const wholeHour = time.endsWith(":00") && hours.has(hour % 12);
+    const inTranslation = translated.times.has(time) && [hour, hour % 12 || 12].some((value) => source.numbers.has(String(value)));
+    return source.times.has(time) || wholeHour || inTranslation;
   });
   report(said.amounts, (amount) => source.amounts.has(amount));
   report(said.rooms, (room) => source.numbers.has(room));
@@ -115,9 +129,13 @@ export function ungroundedFacts(text: string, { cited, translations, everyone, h
     (Number(number) <= 12 && translated.numbers.has(number)),
   );
 
-  const known = compact(
-    [hotelName, ...translations, ...cited.flatMap((entry) => [entry.text, entry.guest ?? "", entry.type ?? "", entry.status ?? ""])].join(" "),
-  );
+  const known = [
+    hotelName,
+    ...translations,
+    ...cited.flatMap((entry) => [entry.text, entry.guest ?? "", entry.type ?? "", entry.status ?? ""]),
+  ].join(" ").replaceAll("_", " ");
+  const knownWords = wordsIn(known);
+  const isKnown = (name: string) => (/\p{Script=Latin}/u.test(name) ? knownWords.has(compact(name)) : known.includes(name));
   const month = new RegExp(`^${MONTH}$`, "i");
   const names = new Set<string>();
   for (const { guest } of everyone) {
@@ -131,7 +149,7 @@ export function ungroundedFacts(text: string, { cited, translations, everyone, h
     if (/^[A-Z]{3}$/.test(word) && [...said.amounts].some((amount) => amount.startsWith(word))) continue;
     names.add(word);
   }
-  for (const name of names) if (!known.includes(compact(name))) missing.push(name);
+  for (const name of names) if (!isKnown(name)) missing.push(name);
 
   return [...new Set(missing)];
 }

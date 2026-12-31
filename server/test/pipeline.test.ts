@@ -502,6 +502,21 @@ describe("calendar dates for relative dates", () => {
 });
 
 describe("next steps", () => {
+  it("are also returned on their own, while the text stays complete", async () => {
+    const model = output([thread([open("a", "Lamp broken")], { action: "Replace the lamp." })]);
+    const [item] = (await run(requestWith([raw("a", "2026-03-12T01:00", "Lamp broken.")]), model).handover).items;
+
+    expect(item.nextStep).toBe("Replace the lamp.");
+    expect(item.text).toBe("Complaint. A complaint was logged. Next step: Replace the lamp.");
+  });
+
+  it("are absent when nothing needs doing", async () => {
+    const model = output([thread([open("a", "Lamp broken")])]);
+    const [item] = (await run(requestWith([raw("a", "2026-03-12T01:00", "Lamp broken.")]), model).handover).items;
+
+    expect(item.nextStep).toBeUndefined();
+  });
+
   const text = "Deposit missing. Leaves tomorrow morning, 明天一早. Repair booked Friday 13 March 2026.";
   const request = requestWith([raw("owes", "2026-03-12T00:45", text, { room: "12" })]);
   const withAction = (action: string) =>
@@ -548,6 +563,98 @@ describe("next steps", () => {
     await handover;
 
     expect(complete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what counts as a completion", () => {
+  const reported = raw("broken", "2026-03-11T01:00", "Lift in lobby stuck.");
+  const closing = (id: string, quote: string) =>
+    output([thread([{ ...open("broken", "stuck"), place: "lobby" }, { id, signal: "reported_done", quote, place: "lobby" }], { title: "Lobby lift", detail: "The lift in the lobby was stuck." })]);
+
+  it.each([
+    ["a negated completion", "Lobby lift: Still not fixed.", "Still not fixed", "note"],
+    ["a contraction", "Lobby lift hasn't been repaired.", "hasn't been repaired", "note"],
+    ["a negation in Chinese", "Lobby lift 还没修好", "还没修好", "note"],
+    ["a guest's claim", "Guest says the lobby lift is fixed.", "the lobby lift is fixed", "note"],
+    ["a note from a guest", 'Lobby: guest left a note: "The lift is fixed."', "The lift is fixed", "note"],
+    ["a guest message", "Lobby lift is fixed.", "is fixed", "guest_message"],
+  ])("does not close on %s", async (_name, text, quote, type) => {
+    const wrong = { ...closing("later", quote), translations: [{ id: "later", text: "Lobby lift not repaired yet." }] };
+    const events = [reported, raw("later", "2026-03-12T01:00", text, { type, status: "resolved" })];
+    const { complete, handover } = run(requestWith(events), wrong, wrong);
+    const { items } = await handover;
+
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(items[0].state).toBe("still_open");
+  });
+
+  it.each([
+    "Lift in lobby fixed.",
+    "Lobby lift repaired, no longer stuck.",
+    "KONE technician says the lobby lift is fixed.",
+    "Guest was told the lobby lift is fixed.",
+  ])("closes on a report from staff or a named party: %s", async (text) => {
+    const { complete, handover } = run(
+      requestWith([reported, raw("later", "2026-03-12T01:00", text, { status: "resolved" })]),
+      closing("later", text),
+    );
+
+    expect((await handover).items[0].state).toBe("newly_resolved");
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not omit prose on a quote that says it is not done", async () => {
+    const text = "Lamp in the hall: still not fixed.";
+    const model = output([], { omitted: [{ id: "prose_001", reason: "routine_closed", quote: "still not fixed" }] });
+    const result = await run(requestWith([], `## Night of 10 March 2026\n${text}`), model, model).handover;
+
+    expect(result.omitted).toEqual([]);
+    expect(result.items[0].detail).toBe(text);
+  });
+});
+
+describe("length of stay", () => {
+  const model = (id: string, quote: string, nights: number) =>
+    output([thread([open("owes", "Deposit missing")], { urgencyReason: "money_at_risk_before_departure" })], {
+      stays: [{ id, quote, nights }],
+      omitted: [{ id: "in", reason: "routine_closed", quote: null }],
+    });
+  const owes = raw("owes", "2026-03-11T23:00", "Deposit missing.", { room: "12" });
+  const entry = (description: string, type = "check_in") => raw("in", "2026-03-09T23:30", description, { type, room: "12", status: "resolved" });
+
+  it("is used when the check-in entry states it", async () => {
+    const result = await run(requestWith([entry("Checked in for 3 nights."), owes]), model("in", "3 nights", 3)).handover;
+
+    expect(result.items[0].detail).toContain("The booked stay of 3 nights");
+  });
+
+  it.each([
+    ["another number is taken for nights", entry("Checked in with 3 bags."), "3 bags", 3],
+    ["the nights are not the ones stated", entry("Checked in for 3 nights."), "3 nights", 5],
+    ["the entry is not a check-in", entry("Quoted a rate for 3 nights.", "note"), "3 nights", 3],
+  ])("is left out when %s", async (_name, stay, quote, nights) => {
+    const wrong = model("in", quote, nights);
+    const result = await run(requestWith([stay, owes]), wrong, wrong).handover;
+
+    expect(JSON.stringify(result.items)).not.toContain("booked stay");
+  });
+});
+
+describe("a handover with no items", () => {
+  it("says so when every entry was omitted", async () => {
+    const model = output([], { omitted: [{ id: "a", reason: "routine_closed", quote: null }] });
+    const events = [raw("a", "2026-03-11T01:00", "Keycard reissued.", { status: "resolved" })];
+    const result = await run(requestWith(events), model).handover;
+
+    expect(result.items).toEqual([]);
+    expect(result.warnings.join()).toMatch(/all log entries \(1\) were omitted/i);
+  });
+
+  it("says so when everything was logged after the cutoff", async () => {
+    const events = [raw("a", "2026-03-12T08:00", "Too late."), raw("b", "2026-03-12T09:00", "Too late.")];
+    const result = await run(requestWith(events)).handover;
+
+    expect(result.warnings.join()).toMatch(/all log entries \(2\) were logged after/i);
   });
 });
 

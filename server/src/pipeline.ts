@@ -102,8 +102,9 @@ function assemble({ entries, morningDate }: { entries: Entry[]; morningDate: str
     const title = verbatim ? verbatimTitle(cited) : thread.title;
     const reopened = resolved.reopenedTonight && !/re-?open/i.test(thread.detail) ? ["Reopened tonight after being recorded as done."] : [];
     const unclearDate = findings.find((finding) => finding.unclearDate)?.unclearDate;
-    const nextStep = unclearDate ? `${thread.action?.replace(/[.\s]+$/, "")}; the ${unclearDate} is unclear.` : thread.action;
-    const action = thread.action && resolved.open ? [`Next step: ${nextStep}`] : [];
+    const step = resolved.open && !verbatim ? (thread.action ?? undefined) : undefined;
+    const nextStep = step && unclearDate ? `${step.replace(/[.\s]+$/, "")}; the ${unclearDate} is unclear.` : step;
+    const action = nextStep ? [`Next step: ${nextStep}`] : [];
     const last = cited.at(-1)!;
     const stale =
       resolved.open && last.morning !== null && last.morning < morningDate
@@ -114,7 +115,7 @@ function assemble({ entries, morningDate }: { entries: Entry[]; morningDate: str
       : [thread.detail, ...reopened, ...findings.flatMap((finding) => finding.sentences), ...stale, ...action].join(" ");
 
     const refs = inOrder([...cited.map(({ id }) => id), ...findings.flatMap((finding) => finding.refs)]).map(({ id }) => id);
-    add({ title, detail, priority: priorityOf(thread.urgencyReason, resolved.open, cited), state: resolved.state, refs });
+    add({ title, detail, nextStep, priority: priorityOf(thread.urgencyReason, resolved.open, cited), state: resolved.state, refs });
 
     const notes = [...resolved.warnings, ...findings.flatMap((finding) => finding.warnings)];
     if (verbatim) notes.push(`The summary could not be verified, so ${refs.join(", ")} is shown as written.`);
@@ -154,6 +155,9 @@ function assemble({ entries, morningDate }: { entries: Entry[]; morningDate: str
       warnings.push(`The night of ${entry.id} cannot be determined; it is treated as part of this shift.`);
     }
   }
+  if (drafts.length === 0) {
+    warnings.push(`All log entries (${omitted.length}) were omitted as routine or without operational content; check the log if that is unexpected.`);
+  }
   if (!entries.some((entry) => entry.morning === morningDate)) {
     warnings.unshift("No entries were logged for this shift; verify the feed before assuming a quiet night.");
   }
@@ -180,7 +184,11 @@ export async function generateHandover(request: HandoverRequest, interpret: Inte
       morningDate,
       items: [],
       sources: {},
-      warnings: ["Nothing was logged before this morning's cutoff; verify the feed."],
+      warnings: [
+        excludedByCutoff > 0
+          ? `All log entries (${excludedByCutoff}) were logged after this morning's cutoff; verify the feed.`
+          : "No log entries could be read; verify the feed.",
+      ],
       omitted: [],
     });
   }

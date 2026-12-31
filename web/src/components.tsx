@@ -87,6 +87,9 @@ interface ListProps {
   onToggle: (id: string) => void;
 }
 
+// A full stop after a short word, as in "Mr.", does not end the sentence.
+const firstSentence = (text: string) => text.match(/^[\s\S]*?(?:[。！？]|(?:[^\s.]{3}|\d)[.!?](?=\s|$))/)?.[0] ?? text;
+
 function ItemRow({ item, handover, timezone, openId, onToggle }: ListProps & { item: Item }) {
   const open = openId === item.id;
   return (
@@ -97,7 +100,9 @@ function ItemRow({ item, handover, timezone, openId, onToggle }: ListProps & { i
             <span className="item-title">{item.title}</span>
             <Icon name="down" />
           </span>
-          <span className="item-detail">{item.detail}</span>
+          <span className="item-detail">
+            {open ? item.detail : item.nextStep ? `Next step: ${item.nextStep}` : firstSentence(item.detail)}
+          </span>
           <span className="item-foot">
             <span className={`badge ${item.state}`}>{STATES[item.state]}</span>
             <span className="count">
@@ -211,7 +216,7 @@ export function Page({ view, openId, onToggle, onDate, onRetry }: PageProps) {
         )}
         {emptyFeed && (
           <Notice kind="warning" role="status">
-            <h2>No input received; verify the feed.</h2>
+            <h2>{view.handover.warnings.join(" ")}</h2>
             <p>Check with the night team before assuming all is clear.</p>
           </Notice>
         )}

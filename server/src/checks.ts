@@ -32,6 +32,33 @@ const RELATIVE_DATE = new RegExp(
 // "Friday 13 March" is a calendar date, so it is removed first.
 const relativeWords = (text: string) => text.replace(DATE, " ").match(RELATIVE_DATE) ?? [];
 
+const NOT_DONE = /\b(?:not|never|cannot|unable|yet to|still|nobody|no one)\b|n['’]t\b|\bbelum\b|还没|還沒|尚未|没有|未/iu;
+const NO_LONGER = /\b(?:no longer|any ?more)\b/i;
+const GUEST = "(?:guests?|callers?|occupants?|customers?|visitors?|tamu)";
+const GUEST_CLAIM = new RegExp(
+  `\\b${GUEST}\\b[^.!?;\\n]*?(?<!\\b(?:was|were|been) )\\b(?:says?|said|claims?|claimed|told|insists?|insisted|reports?|reported|confirms?|confirmed|mentioned|bilang)\\b` +
+    `|according to (?:the )?${GUEST}|客人[^。！？\\n]{0,8}说`,
+  "iu",
+);
+const QUOTED_NOTE = /\b(?:guest|note|message|letter|email)s?\b/i;
+
+// Why the quote is not a report, by staff or whoever did the work, that it was completed.
+function whyNotDone({ text, type }: Entry, quote: string) {
+  if (NOT_DONE.test(quote) && !NO_LONGER.test(quote)) return "the quote says it is not done";
+  if (/^guest[_ -]?(?:message|note|letter|claim)/i.test(type ?? "")) return "it is a message from a guest";
+  const start = text.indexOf(quote);
+  const before = text.slice(0, start);
+  const sentence = before.slice(Math.max(...[...".!?;。！？\n"].map((end) => before.lastIndexOf(end))) + 1) + quote;
+  if (GUEST_CLAIM.test(sentence)) return "it is what a guest says";
+  const insideQuotes = (before.match(/["“”]/g) ?? []).length % 2 === 1;
+  return insideQuotes && QUOTED_NOTE.test(before) ? "it is part of a note that was handed in" : undefined;
+}
+
+const NIGHTS = "(?:nights?|malam|晚|夜)";
+// A stay is only used when the check-in entry itself gives the number of nights.
+export const statesStay = (entry: Entry, { quote, nights }: Interpretation["stays"][number]) =>
+  isCheckIn(entry) && entry.text.includes(quote) && new RegExp(`(?<!\\d)${nights}[\\s-]*${NIGHTS}`, "i").test(quote);
+
 export function mentionsRoom({ room, text }: Entry, wanted: string) {
   // "USD 16" is an amount, not room 16.
   const withoutAmounts = text.replaceAll(/(?:\b[A-Z]{3}\s?|[$€£¥₹])\d[\d,.]*/g, " ");
@@ -55,6 +82,8 @@ function checkThread(thread: Thread, index: number, sources: Map<string, Entry>,
     }
     if (quote) checkQuote(id, quote, "signal");
     else if (signal !== "none") fail("missing_quote", `signal "${signal}" for ${id} has no quote`, id);
+    const problem = signal === "reported_done" && quote ? whyNotDone(entry, quote) : undefined;
+    if (problem) fail("not_a_completion", `${id} cannot be "reported_done": ${problem}; use "open" or "none"`, id);
     // The place only links entries, so its words are checked one by one rather than as a phrase.
     const known = `${entry.text} ${entry.room ? `room ${entry.room}` : ""}`.toLowerCase();
     if (place && !(place.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => known.includes(word))) {
@@ -147,7 +176,7 @@ export function checkInterpretation(interpretation: Interpretation, input: Check
       fail(id, "omission_not_allowed", `${id} is from tonight or undated, so it cannot be routine_closed; give it a thread`);
     } else if (entry.kind === "event" && entry.status?.toLowerCase() !== "resolved") {
       fail(id, "omission_not_allowed", `${id} has status "${entry.status}", so it cannot be routine_closed; give it a thread`);
-    } else if (entry.kind === "prose" && !(quote && entry.text.includes(quote))) {
+    } else if (entry.kind === "prose" && !(quote && entry.text.includes(quote) && !whyNotDone(entry, quote))) {
       fail(id, "omission_not_allowed", `${id} needs an exact quote stating that the matter was completed, or a thread`);
     }
   }
@@ -161,10 +190,5 @@ export function checkInterpretation(interpretation: Interpretation, input: Check
     }
   }
   for (const id of translations.keys()) if (!sources.has(id)) fail(id, "unknown_id", `translations uses ID "${id}", which does not exist`);
-  for (const { id, quote, nights } of interpretation.stays) {
-    if (!sources.get(id)?.text.includes(quote) || !statesNumber(quote, nights)) {
-      fail(id, "ungrounded_stay", `the stay quote for ${id} must be exact and state ${nights} nights`);
-    }
-  }
   return failed;
 }

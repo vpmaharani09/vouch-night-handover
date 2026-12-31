@@ -6,6 +6,7 @@ const item = z.object({
   id: z.string(),
   title: z.string(),
   detail: z.string(),
+  nextStep: z.string().optional(),
   text: z.string(),
   priority: z.enum(["act", "pending", "fyi"]),
   state: z.enum(["still_open", "newly_resolved", "new_tonight", "resolved_earlier"]),

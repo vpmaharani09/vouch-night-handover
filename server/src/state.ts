@@ -22,6 +22,11 @@ function samePlace(a: Step, b: Step) {
 
 export function resolveThread(steps: Step[], morningDate: string) {
   const warnings: string[] = [];
+  // Logs carry no times, so within one night their entries cannot be ordered against events.
+  const otherSourceEndsOpen = ({ entry }: Step) => {
+    const last = steps.findLast((s) => s.entry.morning === entry.morning && s.entry.kind !== entry.kind && s.signal !== "none");
+    return last !== undefined && last.signal !== "reported_done";
+  };
   const isTonight = ({ entry }: Step) => entry.morning === null || entry.morning === morningDate;
 
   // Returns whether the issue is open after this entry. Doubt always leaves it open.
@@ -43,6 +48,10 @@ export function resolveThread(steps: Step[], morningDate: string) {
           warnings.push(`${entry.id} reports something as done but does not name the same room or place; kept open.`);
           return true;
         }
+        if (otherSourceEndsOpen(step)) {
+          warnings.push(`${entry.id} reports this as done, but another entry from the same night leaves it open and their order is unknown; kept open.`);
+          return true;
+        }
         return false;
       case "none":
         // A resolved status on an unrelated entry, such as a check-in, must not close an open issue.
@@ -60,9 +69,12 @@ export function resolveThread(steps: Step[], morningDate: string) {
 
   let open: boolean | undefined;
   let openBefore: boolean | undefined;
+  let everOpenBefore = false;
   steps.forEach((step, index) => {
     open = apply(open, step, steps.slice(0, index));
-    if (!isTonight(step)) openBefore = open;
+    if (isTonight(step)) return;
+    openBefore = open;
+    everOpenBefore ||= open;
   });
 
   let state: HandoverResponse["items"][number]["state"];
@@ -73,7 +85,7 @@ export function resolveThread(steps: Step[], morningDate: string) {
   return {
     state,
     open: open === true,
-    reopenedTonight: open === true && openBefore === false && steps.filter((s) => !isTonight(s)).length > 1,
+    reopenedTonight: open === true && openBefore === false && everOpenBefore,
     warnings,
   };
 }

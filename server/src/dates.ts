@@ -1,4 +1,4 @@
-import { mentionsRoom } from "./checks.js";
+import { mentionsRoom, statesStay } from "./checks.js";
 import { isCheckIn, type Entry } from "./entries.js";
 import { WEEKDAYS } from "./facts.js";
 import type { Interpretation, Thread } from "./interpretation.js";
@@ -71,7 +71,7 @@ export function checkInDeadlines(rule: NonNullable<Thread["checkInRule"]>, cited
 function bookedStay(cited: Entry[], entries: Entry[], stays: Interpretation["stays"]) {
   const last = Math.max(...cited.map((entry) => entries.indexOf(entry)));
   for (const entry of entries.slice(0, last + 1).reverse()) {
-    const stay = stays.find(({ id }) => id === entry.id);
+    const stay = stays.find((candidate) => candidate.id === entry.id && statesStay(entry, candidate));
     if (!stay || !entry.room || !entry.morning) continue;
     const match = cited.some((c) => mentionsRoom(c, entry.room!) && (!c.guest || !entry.guest || c.guest === entry.guest));
     if (match) return { id: entry.id, nights: stay.nights, departure: addDays(entry.morning, stay.nights - 1) };

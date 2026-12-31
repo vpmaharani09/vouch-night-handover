@@ -77,6 +77,16 @@ describe("splitProse night headings", () => {
     ["## Night of Wed 27 May\nx", "2026-05-28"],
     ["## 27 May 2026 to 28 May 2026\nx", "2026-05-28"],
     ["## Night of Wed 31 Dec → Thu 1 Jan\nx", "2026-01-01"],
+    ["## Night of 27-28 May 2026\nx", "2026-05-28"],
+    ["## Night of 27 – 28 May 2026\nx", "2026-05-28"],
+    ["## Night 27/28 May 2026\nx", "2026-05-28"],
+    ["## Night of May 27-28, 2026\nx", "2026-05-28"],
+    ["## Night of Wed 27 - Thu 28 May 2026\nx", "2026-05-28"],
+    ["## Night 23:00-07:00, 27 May 2026\nx", "2026-05-28"],
+    ["## Night of 27-28/05/2026\nx", "2026-05-28"],
+    ["## Night of 29/05/2026\nx", "2026-05-30"],
+    ["## Morning of 30/05/2026\nx", "2026-05-30"],
+    ["## 29/05/2026 - 30/05/2026\nx", "2026-05-30"],
   ])("reads %j", (log, morning) => {
     expect(mornings(log)).toEqual([morning]);
   });
@@ -86,6 +96,9 @@ describe("splitProse night headings", () => {
     ["a weekday that fits no nearby year", "## Night of Sun 27 May\nx"],
     ["a single date that is neither night nor morning", "## 27 May 2026\nx"],
     ["two dates that are not consecutive", "## 24 May 2026 → 28 May 2026\nx"],
+    ["a range that is longer than one night", "## Night of 24-28 May 2026\nx"],
+    ["another day number it cannot place", "## Night of 27 (and part of 28 May 2026)\nx"],
+    ["a month that does not exist", "## Night of 05/30/2026\nx"],
     ["an impossible date", "## Night of 30 February 2026\nx"],
     ["no date", "## Night of Tuesday\nx"],
   ])("leaves the night undated for %s", (_name, log) => {
