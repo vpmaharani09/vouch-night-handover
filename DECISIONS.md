@@ -92,6 +92,13 @@ AI assistance before the start time:
   common on 30 May (10 of 48 runs, against 1 of 32 before). A shorter wording gave 0 of 33.
 - Limit: a name the log never mentions is caught only when it is capitalised inside a sentence.
 
+## Web page
+
+- The page loads `GET /sample` once and starts on the latest morning covered by its events.
+- The request logic is a plain module, so loading, retry and stale answers are tested without adding
+  a DOM test library. Clicks are not covered by tests; I checked the page by hand in a browser.
+- Limit: the page does not list `omitted` entries; the API response does.
+
 ## Reconciliation rules
 
 Code applies these to the signals the model returns with quotes.

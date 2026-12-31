@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import express, { type ErrorRequestHandler } from "express";
 import type { Logger } from "pino";
 import { LlmError, type Interpreter } from "./llm.js";
@@ -6,7 +8,15 @@ import { generateHandover } from "./pipeline.js";
 import { handoverRequest } from "./request.js";
 import { handoverResponse } from "./response.js";
 
-export function createApp({ logger, webDir, interpret }: { logger: Logger; webDir: string; interpret: Interpreter }) {
+interface Options {
+  logger: Logger;
+  webDir: string;
+  // Read by GET /sample only.
+  dataDir: string;
+  interpret: Interpreter;
+}
+
+export function createApp({ logger, webDir, dataDir, interpret }: Options) {
   const app = express();
 
   app.use((_req, res, next) => {
@@ -18,6 +28,14 @@ export function createApp({ logger, webDir, interpret }: { logger: Logger; webDi
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
+  });
+
+  app.get("/sample", async (_req, res) => {
+    const [events, proseText] = await Promise.all(
+      ["events.json", "night-logs.md"].map((file) => readFile(join(dataDir, file), "utf8")),
+    );
+    const { hotel, events: list } = JSON.parse(events);
+    res.json({ hotel, events: list, proseText });
   });
 
   app.post("/handover", express.json({ limit: "1mb" }), async (req, res) => {

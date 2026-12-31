@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -17,13 +17,17 @@ const complete = vi.fn<Completion>();
 let server: Server;
 let baseUrl: string;
 let webDir: string;
+let dataDir: string;
 
 beforeAll(async () => {
   webDir = await mkdtemp(join(tmpdir(), "handover-web-"));
   await writeFile(join(webDir, "index.html"), "<title>placeholder</title>");
+  // Filled by the /sample test only, so every /handover test shows it needs no data folder.
+  dataDir = join(webDir, "data");
   server = createApp({
     logger,
     webDir,
+    dataDir,
     interpret: (input, log) => createInterpreter({ complete, model: "m" })(input, log),
   }).listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
@@ -232,5 +236,18 @@ describe("the web service", () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("placeholder");
+  });
+});
+
+describe("GET /sample", () => {
+  it("returns the hotel, events and prose read from the data folder", async () => {
+    await mkdir(dataDir);
+    await writeFile(join(dataDir, "events.json"), JSON.stringify({ hotel, note: "not sent", events: [event] }));
+    await writeFile(join(dataDir, "night-logs.md"), "## Night of 29 May 2026\n- Quiet.");
+
+    const response = await fetch(`${baseUrl}/sample`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ hotel, events: [event], proseText: "## Night of 29 May 2026\n- Quiet." });
   });
 });

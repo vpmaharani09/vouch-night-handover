@@ -7,6 +7,8 @@ import { createInterpreter, deepseekCompletion, modelFromEnv } from "./llm.js";
 const logger = pino();
 const webDir = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
+const dataDir = fileURLToPath(new URL("../../data", import.meta.url));
+
 // Fail at startup so a deploy without the web build is noticed at once.
 if (!existsSync(`${webDir}/index.html`)) {
   throw new Error(`Web build not found in ${webDir}. Run "npm run build" first.`);
@@ -17,7 +19,7 @@ const model = modelFromEnv(process.env);
 const interpret = createInterpreter({ complete: deepseekCompletion({ apiKey: process.env.DEEPSEEK_API_KEY, model }), model });
 
 const port = Number(process.env.PORT ?? 3000);
-createApp({ logger, webDir, interpret }).listen(port, (error) => {
+createApp({ logger, webDir, dataDir, interpret }).listen(port, (error) => {
   if (error) throw error;
   logger.info({ port }, "listening");
 });

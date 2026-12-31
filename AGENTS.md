@@ -36,7 +36,7 @@ Render: build `npm ci --include=dev && npm run build`, start `npm start`.
 ## Endpoints
 
 - `POST /handover`: uses only its request body. It never reads `data/`.
-- `GET /sample` (not built yet): serves the files in `data/` for the page to post to `/handover`.
+- `GET /sample`: serves the files in `data/` for the page to post to `/handover`.
 - `GET /health`
 
 ## Request and response
