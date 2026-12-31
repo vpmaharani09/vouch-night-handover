@@ -6,6 +6,7 @@ import type { Logger } from "pino";
 import { LlmError, type Interpreter } from "./llm.js";
 import { generateHandover } from "./pipeline.js";
 import { handoverRequest } from "./request.js";
+import { HANDOVER_RATE_LIMIT, rateLimit, type RateLimit } from "./rate-limit.js";
 import { handoverResponse } from "./response.js";
 
 interface Options {
@@ -14,9 +15,10 @@ interface Options {
   // Read by GET /sample only.
   dataDir: string;
   interpret: Interpreter;
+  handoverLimit?: RateLimit;
 }
 
-export function createApp({ logger, webDir, dataDir, interpret }: Options) {
+export function createApp({ logger, webDir, dataDir, interpret, handoverLimit = HANDOVER_RATE_LIMIT }: Options) {
   const app = express();
 
   app.use((_req, res, next) => {
@@ -38,7 +40,7 @@ export function createApp({ logger, webDir, dataDir, interpret }: Options) {
     res.json({ hotel, events: list, proseText });
   });
 
-  app.post("/handover", express.json({ limit: "1mb" }), async (req, res) => {
+  app.post("/handover", rateLimit(handoverLimit), express.json({ limit: "1mb" }), async (req, res) => {
     let log: Logger = res.locals.logger;
     if (!req.is("application/json")) {
       log.warn({ stage: "validate", reason: "not_json_content_type" }, "handover rejected");
