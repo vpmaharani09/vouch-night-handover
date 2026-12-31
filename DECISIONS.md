@@ -3,7 +3,7 @@
 ## Time
 
 Start: 2026-12-31 15:37 WIB.
-Stop: TODO
+Stop: 17:43
 
 ## Preparation before the start time
 
@@ -304,4 +304,9 @@ times to find faults that mocked tests cannot show.
 
 ## One thing that surprised me
 
-TODO
+I expected the hard part to be reading the messy and Mandarin log, but the model handled
+that well. The harder part was trusting the result. All 85 tests passed after the
+interpretation step, yet the first live runs still dropped entries, because the tests used
+mocked model responses. Later, 202 tests were passing when an independent review found that
+"Chen" was accepted because it appears inside "kitchen". From then on, I treated passing
+tests as a starting point and checked the real output against the logs.
