@@ -1,0 +1,62 @@
+# Decisions
+
+## Time
+
+Start: 2026-12-31 15:40 WIB.
+
+## Preparation before the start time
+
+In my words:
+
+- I reviewed the assessment brief and independently evaluated and selected the technology
+  stack and overall implementation approach.
+- I prepared the implementation phase plan and DESIGN.md, defining the requirements,
+  architecture, technical direction, and development priorities.
+- I reviewed the planned implementation steps and made the final decisions on scope and
+  technical trade-offs.
+
+AI assistance before the start time:
+
+- Claude Code read the brief, DESIGN.md and the sample data, and drafted the list of data
+  contradictions and gaps, the split between code and LLM, the expected items for 29 and
+  30 May, the risks and the cut order. A Claude subagent read the DeepSeek API docs.
+- I approved that plan with the decisions below.
+
+## Stack
+
+- TypeScript and React: the brief names them as the team's usual stack.
+- Express, deployed with the React build as one Render web service: one URL, no CORS.
+- Zod: one schema validates requests and LLM output.
+- Pino: structured logs for debugging a bad handover.
+- Vitest: runs TypeScript tests and shares the Vite toolchain.
+- DeepSeek `deepseek-flash` through the `openai` package.
+- npm workspaces for `server/` and `web/`: one install, no extra tooling.
+
+## Decisions
+
+- LLM output is JSON mode validated with Zod; strict tool calls are beta and need a
+  different base URL.
+- `reasoning_effort: "none"` and temperature 0; thinking mode ignores temperature.
+- Code decides cutoff, state and priority; the LLM proposes grouping, wording and reasons.
+- `GET /sample` serves `data/`; `POST /handover` uses only its request body.
+- Undated prose is kept with a warning and never resolves another issue.
+- I checked the expected priorities for 29 and 30 May against the data and kept them.
+- Planned, not built: every entry before the cutoff will be in an item or listed in
+  `omitted` with a reason, so a manager or builder can see what was left out and why.
+- Planned, not built: only a reported completion with a verified quote will close a thread;
+  guesses and scheduled fixes will not, because wrongly closing an issue hides work.
+- AI mistake, caught in my review: the drafted plan dropped routine closed entries with no
+  record.
+
+## Skipped
+
+- Database and stored handover history: each request carries the full feed.
+- Authentication, hotel switcher, search and filters: outside this slice.
+- Strict tool calls and streaming.
+
+## Cut first if time runs out
+
+1. Visual detail (animation, web font, hover states).
+2. Previous and next date buttons.
+3. `resolved_earlier` items.
+4. Handling of further unseen prose formats.
