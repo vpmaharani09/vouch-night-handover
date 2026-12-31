@@ -6,8 +6,8 @@ const QUOTE = /^\s{0,3}>/;
 const BULLET = /^(\s*)([-*+]|\d{1,3}[.)])\s+/;
 
 const WEEKDAY = "(?:\\b(?<weekday>mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\\b,?\\s+)?";
-const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
-const DATE = new RegExp(
+export const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
+export const DATE = new RegExp(
   WEEKDAY +
     "(?:\\b(?<isoY>\\d{4})-(?<isoM>\\d{2})-(?<isoD>\\d{2})\\b" +
     `|\\b(?<d1>\\d{1,2})(?:st|nd|rd|th)?\\s+(?<m1>${MONTH})(?:,?\\s+(?<y1>\\d{4}))?` +
@@ -17,14 +17,14 @@ const DATE = new RegExp(
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-interface HeadingDate {
+export interface HeadingDate {
   month: number;
   day: number;
   year?: number;
   weekday?: number;
 }
 
-function readDate({ groups }: RegExpMatchArray): HeadingDate {
+export function readDate({ groups }: RegExpMatchArray): HeadingDate {
   const g = groups!;
   const monthName = (g.m1 ?? g.m2)?.slice(0, 3).toLowerCase();
   const year = g.isoY ?? g.y1 ?? g.y2;

@@ -20,7 +20,7 @@ const logger = pino(pino.destination(2)).child({ hotelId: request.hotel.id, morn
 
 const started = Date.now();
 const { interpretation, failedChecks } = await createInterpreter({ complete, model })(
-  { morningDate, entries },
+  { morningDate, hotelName: request.hotel.name, entries },
   logger,
 );
 const seconds = ((Date.now() - started) / 1000).toFixed(1);
@@ -46,15 +46,7 @@ console.log(`\nOMITTED (${interpretation.omitted.length})`);
 for (const { id, reason } of interpretation.omitted) console.log(`- ${id} ${reason}: ${preview(id)}`);
 
 console.log(`\nFAILED CHECKS (${failedChecks.length})`);
-for (const { id, problem } of failedChecks) console.log(`- ${id}: ${problem}`);
-
-const used = new Set([
-  ...interpretation.threads.flatMap((thread) => thread.entries.map((entry) => entry.id)),
-  ...interpretation.omitted.map((entry) => entry.id),
-]);
-const missing = entries.filter((entry) => !used.has(entry.id));
-console.log(`\nIN NO THREAD AND NOT OMITTED (${missing.length})`);
-for (const { id } of missing) console.log(`- ${id}: ${preview(id)}`);
+for (const { detail } of failedChecks) console.log(`- ${detail}`);
 
 console.log("\nPROSE IDS");
 for (const { id, kind } of entries) if (kind === "prose") console.log(`- ${id}: ${preview(id)}`);

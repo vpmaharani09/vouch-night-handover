@@ -1,0 +1,146 @@
+import { isCheckIn, type Entry } from "./entries.js";
+import { assertsApproval, ungroundedFacts } from "./facts.js";
+import type { Interpretation, Thread } from "./interpretation.js";
+
+export interface FailedCheck {
+  // Where the problem is: a thread, or a single entry.
+  thread?: number;
+  id?: string;
+  code: string;
+  // Sent back to the model. It can quote guest data, so it must never be logged.
+  detail: string;
+}
+
+export interface CheckInput {
+  entries: Entry[];
+  morningDate: string;
+  hotelName: string;
+}
+
+const statesNumber = (quote: string, value: number) => new RegExp(`(?<!\\d)${value}(?!\\d)`).test(quote);
+
+const TIME_LIMIT = /\b(?:deadlines?|overdue|past due|time limits?|within \d+)\b/i;
+export const statesTimeLimit = (texts: string[]) => texts.some((text) => TIME_LIMIT.test(text));
+
+export function mentionsRoom({ room, text }: Entry, wanted: string) {
+  // "USD 16" is an amount, not room 16.
+  const withoutAmounts = text.replaceAll(/(?:\b[A-Z]{3}\s?|[$€£¥₹])\d[\d,.]*/g, " ");
+  return room === wanted || withoutAmounts.split(/[^\w]+/).includes(wanted);
+}
+
+function checkThread(thread: Thread, index: number, sources: Map<string, Entry>, translations: Map<string, string>, input: CheckInput) {
+  const failed: FailedCheck[] = [];
+  const fail = (code: string, detail: string, id?: string) => failed.push({ thread: index, id, code, detail });
+  const cited = thread.entries.flatMap(({ id }) => sources.get(id) ?? []);
+  const checkQuote = (id: string, quote: string, field: string) => {
+    if (!cited.some((entry) => entry.id === id)) fail("unknown_id", `${field} uses ID "${id}", which is not in this thread`);
+    else if (!sources.get(id)!.text.includes(quote)) fail("quote_not_in_source", `the ${field} quote is not an exact substring of ${id}`, id);
+  };
+
+  for (const { id, signal, quote, place } of thread.entries) {
+    const entry = sources.get(id);
+    if (!entry) {
+      fail("unknown_id", `there is no entry with ID "${id}"`);
+      continue;
+    }
+    if (quote) checkQuote(id, quote, "signal");
+    else if (signal !== "none") fail("missing_quote", `signal "${signal}" for ${id} has no quote`, id);
+    // The place only links entries, so its words are checked one by one rather than as a phrase.
+    const known = `${entry.text} ${entry.room ? `room ${entry.room}` : ""}`.toLowerCase();
+    if (place && !(place.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => known.includes(word))) {
+      fail("place_not_in_source", `the place for ${id} uses words that are not in that entry`, id);
+    }
+  }
+  // Entries that say nothing about the issue are background. They need a room or guest in common to belong here.
+  for (const { id, signal } of thread.entries) {
+    const entry = sources.get(id);
+    if (signal !== "none" || !entry?.room || cited.length < 2) continue;
+    const related = cited.some(
+      (other) => other !== entry && (mentionsRoom(other, entry.room!) || (entry.guest && other.guest === entry.guest)),
+    );
+    if (!related) fail("unrelated_entry", `${id} shares no room or guest with "${thread.title}"; remove it from that thread`);
+  }
+  for (const { id, quote } of thread.relativeDates) checkQuote(id, quote, "relative date");
+
+  const rule = thread.checkInRule;
+  if (rule) {
+    checkQuote(rule.id, rule.quote, "check-in rule");
+    if (!statesNumber(rule.quote, rule.hours)) {
+      fail("ungrounded_rule", `the check-in rule quote does not state ${rule.hours} hours`, rule.id);
+    }
+    for (const room of rule.rooms) {
+      if (!cited.some((entry) => mentionsRoom(entry, room))) fail("ungrounded_rule", `room ${room} is not named in this thread`);
+    }
+  }
+
+  const evidence = {
+    cited,
+    translations: cited.flatMap(({ id }) => translations.get(id) ?? []),
+    everyone: input.entries,
+    hotelName: input.hotelName,
+  };
+  // Checked one by one because a capital letter after a full stop is not treated as a name.
+  for (const text of [thread.title, thread.detail, thread.action ?? "", ...thread.ambiguities]) {
+    const missing = ungroundedFacts(text, evidence);
+    if (missing.length > 0) {
+      fail("ungrounded", `"${thread.title}" states ${missing.join(", ")}, which the entries in this thread do not say`);
+    }
+    const said = [...cited.map((entry) => entry.text), ...evidence.translations];
+    if (thread.urgencyReason === "legal_deadline" && statesTimeLimit([text]) && !statesTimeLimit(said)) {
+      fail("implied_deadline", `"${thread.title}" mentions a deadline or time limit, but no entry in this thread states one`);
+    }
+    const reported = said.some(assertsApproval);
+    if (assertsApproval(text) && (!reported || thread.urgencyReason === "request_needs_review")) {
+      fail("stated_as_approved", `"${thread.title}" states an approval that no entry reports; word it as a decision to make`);
+    }
+  }
+  return failed;
+}
+
+export function checkInterpretation(interpretation: Interpretation, input: CheckInput): FailedCheck[] {
+  const sources = new Map(input.entries.map((entry) => [entry.id, entry]));
+  const translations = new Map(interpretation.translations.map(({ id, text }) => [id, text]));
+  const failed = interpretation.threads.flatMap((thread, index) => checkThread(thread, index, sources, translations, input));
+  const fail = (id: string, code: string, detail: string) => failed.push({ id, code, detail });
+
+  const inThread = new Set(interpretation.threads.flatMap((thread) => thread.entries.map((entry) => entry.id)));
+  for (const { id, reason, quote } of interpretation.omitted) {
+    const entry = sources.get(id);
+    if (!entry) {
+      fail(id, "unknown_id", `omitted uses ID "${id}", which does not exist`);
+    } else if (inThread.has(id)) {
+      // A check-in is often routine in itself and also the start of a deadline. The thread wins.
+      const background = interpretation.threads.every((thread) => thread.entries.every((e) => e.id !== id || e.signal === "none"));
+      const fix = background ? "remove it from the threads, where it says nothing about the issue" : "remove it from omitted";
+      if (!isCheckIn(entry)) fail(id, "omitted_and_used", `${id} is in a thread and also in omitted; ${fix}`);
+    } else if (reason === "no_operational_content") {
+      if (entry.kind === "event" || /\d/.test(entry.text)) {
+        fail(id, "omission_not_allowed", `${id} is an event or contains a digit, so it cannot be no_operational_content; use routine_closed with an exact quote if it reports something finished on an earlier night, otherwise give it a thread`);
+      } else if (interpretation.matters.some((matter) => matter.id === id && matter.labels.length > 0)) {
+        fail(id, "omission_not_allowed", `you listed a matter for ${id}, so it cannot be no_operational_content; give that matter a thread`);
+      }
+    } else if (entry.morning === null || entry.morning >= input.morningDate) {
+      fail(id, "omission_not_allowed", `${id} is from tonight or undated, so it cannot be routine_closed; give it a thread`);
+    } else if (entry.kind === "event" && entry.status?.toLowerCase() !== "resolved") {
+      fail(id, "omission_not_allowed", `${id} has status "${entry.status}", so it cannot be routine_closed; give it a thread`);
+    } else if (entry.kind === "prose" && !(quote && entry.text.includes(quote))) {
+      fail(id, "omission_not_allowed", `${id} needs an exact quote stating that the matter was completed, or a thread`);
+    }
+  }
+
+  const omitted = new Set(interpretation.omitted.map(({ id }) => id));
+  for (const { id, text } of input.entries) {
+    if (!inThread.has(id) && !omitted.has(id)) fail(id, "not_covered", `${id} is in no thread and not in omitted`);
+    // Any letter outside the Latin script means the entry is not English.
+    if (/(?!\p{Script=Latin})\p{L}/u.test(text) && !translations.has(id)) {
+      fail(id, "missing_translation", `${id} is not in English and has no translation`);
+    }
+  }
+  for (const id of translations.keys()) if (!sources.has(id)) fail(id, "unknown_id", `translations uses ID "${id}", which does not exist`);
+  for (const { id, quote, nights } of interpretation.stays) {
+    if (!sources.get(id)?.text.includes(quote) || !statesNumber(quote, nights)) {
+      fail(id, "ungrounded_stay", `the stay quote for ${id} must be exact and state ${nights} nights`);
+    }
+  }
+  return failed;
+}

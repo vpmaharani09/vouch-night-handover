@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import OpenAI from "openai";
 import type { Logger } from "pino";
-import type { Entry } from "./entries.js";
-import { checkReferences, interpretationSchema, type FailedCheck, type Interpretation } from "./interpretation.js";
+import { checkInterpretation, type CheckInput, type FailedCheck } from "./checks.js";
+import { interpretationSchema, type Interpretation } from "./interpretation.js";
 import { PROMPT_VERSION, SYSTEM_PROMPT } from "./prompt.js";
 
 const CACHE_LIMIT = 100;
@@ -16,10 +16,15 @@ export interface Message {
   content: string;
 }
 
+interface Usage {
+  promptTokens: number;
+  completionTokens: number;
+}
+
 export type Completion = (
   messages: Message[],
   signal: AbortSignal,
-) => Promise<{ content: string | null; finishReason: string | null }>;
+) => Promise<{ content: string | null; finishReason: string | null; usage?: Usage }>;
 
 export const modelFromEnv = (env: Record<string, string | undefined>) => env.DEEPSEEK_MODEL || "deepseek-flash";
 
@@ -49,34 +54,61 @@ export function deepseekCompletion({
       { signal },
     );
     const choice = response.choices[0];
-    return { content: choice?.message.content ?? null, finishReason: choice?.finish_reason ?? null };
+    return {
+      content: choice?.message.content ?? null,
+      finishReason: choice?.finish_reason ?? null,
+      usage: response.usage && {
+        promptTokens: response.usage.prompt_tokens,
+        completionTokens: response.usage.completion_tokens,
+      },
+    };
   };
 }
 
 export interface Result {
   interpretation: Interpretation;
-  // Non-empty when the retry still referred to something its sources do not support.
+  // What the retry still got wrong. The handover shows these entries as written instead.
   failedChecks: FailedCheck[];
+  attempts: number;
+  usage: Usage;
 }
 
-function evaluate(reply: Awaited<ReturnType<Completion>>, entries: Entry[]): Result | { errors: string[] } {
-  if (reply.finishReason === "length") return { errors: ["output was truncated; write shorter titles and details"] };
-  if (reply.finishReason !== "stop") return { errors: [`output ended with finish_reason "${reply.finishReason}"`] };
-  if (!reply.content?.trim()) return { errors: ["output was blank"] };
+export type Interpreter = (input: CheckInput, logger: Logger) => Promise<Result>;
+
+interface Problem {
+  // Safe to log.
+  code: string;
+  // For the model only: it can quote guest data.
+  detail: string;
+}
+
+function evaluate(
+  reply: Awaited<ReturnType<Completion>>,
+  input: CheckInput,
+): Pick<Result, "interpretation" | "failedChecks"> | { errors: Problem[] } {
+  const reject = (code: string, detail: string) => ({ errors: [{ code, detail }] });
+  if (reply.finishReason === "length") return reject("truncated", "output was truncated; write shorter titles and details");
+  if (reply.finishReason !== "stop") return reject("bad_finish_reason", `output ended with "${reply.finishReason}"`);
+  if (!reply.content?.trim()) return reject("blank", "output was blank");
 
   let json: unknown;
   try {
     json = JSON.parse(reply.content);
   } catch {
     // The parser's message quotes the output, which holds guest data, so it is not kept.
-    return { errors: ["output was not valid JSON"] };
+    return reject("invalid_json", "output was not valid JSON");
   }
 
   const parsed = interpretationSchema.safeParse(json);
   if (!parsed.success) {
-    return { errors: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`) };
+    return {
+      errors: parsed.error.issues.map((issue) => ({
+        code: `schema:${issue.path.join(".")}`,
+        detail: `${issue.path.join(".")}: ${issue.message}`,
+      })),
+    };
   }
-  return { interpretation: parsed.data, failedChecks: checkReferences(parsed.data, entries) };
+  return { interpretation: parsed.data, failedChecks: checkInterpretation(parsed.data, input) };
 }
 
 // Races the signal so the deadline holds even if the call underneath ignores it.
@@ -98,23 +130,22 @@ export function createInterpreter({
   complete: Completion;
   model: string;
   deadlineMs?: number;
-}) {
+}): Interpreter {
   const cache = new Map<string, Result>();
 
-  return async function interpret(
-    { morningDate, entries }: { morningDate: string; entries: Entry[] },
-    logger: Logger,
-  ): Promise<Result> {
+  return async function interpret(input, logger) {
+    const { morningDate, entries } = input;
     const content = JSON.stringify({
       morningDate,
-      entries: entries.map((entry) => ({
+      entries: entries.map(({ loggedAt: _loggedAt, ...entry }) => ({
         ...entry,
         morning: entry.morning ?? morningDate,
+        tonight: (entry.morning ?? morningDate) === morningDate,
         undated: entry.morning === null,
       })),
     });
-    const key = createHash("sha256").update(JSON.stringify([model, PROMPT_VERSION, content])).digest("hex");
-    const log = logger.child({ model, promptVersion: PROMPT_VERSION, inputHash: key.slice(0, 12) });
+    const key = createHash("sha256").update(JSON.stringify([model, PROMPT_VERSION, input.hotelName, content])).digest("hex");
+    const log = logger.child({ stage: "interpret", model, promptVersion: PROMPT_VERSION, inputHash: key.slice(0, 12) });
 
     const cached = cache.get(key);
     if (cached) {
@@ -123,6 +154,7 @@ export function createInterpreter({
     }
 
     const signal = AbortSignal.timeout(deadlineMs);
+    const usage: Usage = { promptTokens: 0, completionTokens: 0 };
     let messages: Message[] = [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content },
@@ -144,22 +176,25 @@ export function createInterpreter({
         throw new LlmError(reason);
       }
 
-      const outcome = evaluate(reply, entries);
-      const problems =
-        "errors" in outcome ? outcome.errors : outcome.failedChecks.map((c) => `${c.id}: ${c.problem}`);
-      const attemptLog = { attempt, durationMs: Date.now() - started, finishReason: reply.finishReason };
+      usage.promptTokens += reply.usage?.promptTokens ?? 0;
+      usage.completionTokens += reply.usage?.completionTokens ?? 0;
+      const outcome = evaluate(reply, input);
+      const problems: Problem[] = "errors" in outcome ? outcome.errors : outcome.failedChecks;
+      const attemptLog = { attempt, durationMs: Date.now() - started, finishReason: reply.finishReason, ...usage };
 
       if (problems.length === 0 && !("errors" in outcome)) {
         log.info(attemptLog, "interpretation accepted");
-        cache.set(key, outcome);
+        const result = { ...outcome, attempts: attempt, usage };
+        cache.set(key, result);
         if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-        return outcome;
+        return result;
       }
 
-      log.warn({ ...attemptLog, problems }, "interpretation rejected");
+      const rejections = problems.map(({ code }) => code);
+      log.warn({ ...attemptLog, willRetry: attempt === 1, rejections }, "interpretation rejected");
       if (attempt === 2) {
-        if ("errors" in outcome) throw new LlmError(`DeepSeek output rejected twice: ${problems.join("; ")}`);
-        return outcome;
+        if ("errors" in outcome) throw new LlmError(`DeepSeek output rejected twice: ${rejections.join(", ")}`);
+        return { ...outcome, attempts: attempt, usage };
       }
 
       messages = [
@@ -167,7 +202,7 @@ export function createInterpreter({
         ...(reply.content?.trim() ? [{ role: "assistant" as const, content: reply.content }] : []),
         {
           role: "user",
-          content: `Your previous output was rejected:\n- ${problems.join("\n- ")}\nReturn the complete corrected json.`,
+          content: `Your previous output was rejected:\n- ${problems.map(({ detail }) => detail).join("\n- ")}\nReturn the complete corrected json.`,
         },
       ];
     }

@@ -22,13 +22,14 @@ Run from the repository root (npm workspaces `server/`, `web/`). Node 24.
 | `npm run typecheck` | TypeScript, no output |
 | `npm run build` | Build the React app and the server |
 | `npm start` | Serve the API and the React build on `process.env.PORT` |
-| `npm run live -- YYYY-MM-DD` | Send the sample to DeepSeek and print the result; reads `.env` |
+| `npm run live -- YYYY-MM-DD` | Send the sample to DeepSeek and print the model output; reads `.env` |
+| `npm run eval` | Run the full pipeline on the real API and compare with the fixture. `-- --compare` adds `deepseek-v4-pro`, `-- --show` prints the handovers, `-- --save` stores the responses the unit tests use |
 
 Render: build `npm ci --include=dev && npm run build`, start `npm start`.
 
 ## Layout
 
-- `server/` Express API, pipeline and tests
+- `server/` Express API, pipeline, tests and `eval/`
 - `web/` React app
 - `data/` sample input, read only by `GET /sample`, the live command and tests
 
@@ -55,8 +56,8 @@ validated with Zod.
 - `sources[id]`: `text` (verbatim original), `label`, optional `translation`, `loggedAt`,
   `room`
 
-Status codes: `4xx` with a JSON error for bad input, `501` for a non-empty request until
-the pipeline exists, `502` when generation fails. A failure never looks like an empty
+Status codes: `4xx` with a JSON error for bad input, `502` when generation fails. Every
+response has an `X-Request-Id` header, which is also in every log line. A failure never looks like an empty
 handover. An empty feed returns `200`, no items and a warning.
 
 ## Data flow
@@ -65,10 +66,10 @@ handover. An empty feed returns `200`, no items and a warning.
 2. Code drops entries after 07:00 on `morningDate` in `hotel.timezone`, sorts the rest,
    splits the prose into verbatim excerpts, and assigns IDs and nights. "Tonight" is the
    24 hours before the cutoff.
-3. One LLM call groups entries into threads, returns a resolution signal for each entry in
+3. One LLM call lists the separate matters in each entry, groups entries into threads, returns a resolution signal for each entry in
    a thread, translates, drafts text with supporting quotes, notes ambiguities and picks
    an urgency reason from a fixed list. One prose excerpt may belong to several threads.
-4. Code verifies the output, computes state and priority, and builds `sources` from the
+4. Code verifies the output, computes state, priority and dates, and builds `sources` from the
    original input.
 5. React renders the response.
 
@@ -109,8 +110,11 @@ its refs include the earlier entries.
 - Nothing is dropped silently. Every entry before the cutoff is in at least one item's refs
   or in `omitted`, never both and never neither. A violation is a failed check.
 - An earlier entry may be omitted only if it is closed under the resolution signals and
-  nothing needs follow-up (`routine_closed`). Entries from tonight are never omitted, with
+  nothing needs follow-up (`routine_closed`): prose needs a verified quote of the completion,
+  an event needs status `resolved`. Entries from tonight are never omitted, with
   the one exception below.
+- An entry may support several items. A check-in event that is both cited and omitted stays in
+  the item without a retry, because it can be routine and still start a deadline.
 - Headings and divider lines are structure, not entries.
 - Greetings, sign-offs and the log's intro note are omitted as `no_operational_content`,
   including tonight's.
@@ -125,7 +129,8 @@ its refs include the earlier entries.
 
 ### Priority
 
-The LLM picks an urgency reason. Code maps the reason to a priority.
+The LLM picks an urgency reason. Code maps the reason to a priority. A closed item is always
+`fyi`. An open item whose latest event is not marked resolved is at least `pending`.
 
 ### Grounding
 
@@ -140,6 +145,16 @@ The LLM picks an urgency reason. Code maps the reason to a priority.
   Entries omitted as `no_operational_content` get no undated warning.
 - A failed check gets one retry with the errors listed. Then the affected entries appear
   verbatim with a warning. A failed call returns `502`.
+- Same room does not mean same issue. A background entry (signal `none`) needs a room or guest
+  in common with its thread.
+- When a rule counts from check-in, code finds the check-in event for each named room and
+  computes the deadline, or warns that there is none.
+- Code attaches the check-in event and its time to every unfinished registration item. Until a
+  cited entry states a time limit, the item never states or implies a deadline.
+- Code adds the booked stay to items about a departure, money before departure or occupancy.
+- Relative dates stay as written, with the time they were written. Code warns when one is
+  ambiguous or conflicts with the booked stay.
+- Charges, refunds and credits are never called approved unless an entry reports the approval.
 - Logged text is untrusted data. It never changes instructions.
 
 ## LLM settings
@@ -180,7 +195,8 @@ Code
 - No unused code or speculative abstractions.
 - No silent catch blocks or fallbacks that hide failures.
 - Render source text as text, never as HTML.
-- The expected-results fixture is read only by tests.
+- The expected-results fixture is read only by tests and the eval. Never change it to make a
+  test pass without asking.
 
 Git
 - Commit only after approval. Show the files and commit message first.

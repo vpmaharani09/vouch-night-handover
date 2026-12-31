@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createInterpreter, deepseekCompletion, LlmError } from "../src/llm.js";
 
 const logger = pino({ level: "silent" });
-const input = { morningDate: "2026-05-30", entries: [] };
+const input = { morningDate: "2026-05-30", hotelName: "H", entries: [] };
 let server: Server;
 
 afterEach(() => {
@@ -26,14 +26,14 @@ describe("deepseekCompletion", () => {
       req.on("data", (chunk) => (body += chunk));
       req.on("end", () => {
         res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] }));
+        res.end(JSON.stringify({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }], usage: { prompt_tokens: 5, completion_tokens: 2 } }));
       });
     });
     const complete = deepseekCompletion({ apiKey: "k", model: "m", baseURL });
 
     const result = await complete([{ role: "user", content: "json" }], AbortSignal.timeout(1000));
 
-    expect(result).toEqual({ content: "{}", finishReason: "stop" });
+    expect(result).toEqual({ content: "{}", finishReason: "stop", usage: { promptTokens: 5, completionTokens: 2 } });
     expect(JSON.parse(body)).toMatchObject({
       model: "m",
       response_format: { type: "json_object" },

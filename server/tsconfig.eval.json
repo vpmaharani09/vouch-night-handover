@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": false, "rootDir": ".", "outDir": "dist/eval" },
+  "include": ["src", "eval", "test/compare.ts"]
+}

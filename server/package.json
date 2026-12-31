@@ -4,10 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/index.js",
+    "start": "node --env-file-if-exists=../.env dist/index.js",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "live": "npm run build && node --env-file=../.env dist/live.js"
+    "live": "npm run build && node --env-file=../.env dist/live.js",
+    "eval": "tsc -p tsconfig.eval.json && node --env-file=../.env dist/eval/eval/run.js"
   },
   "dependencies": {
     "express": "^5.3.0",

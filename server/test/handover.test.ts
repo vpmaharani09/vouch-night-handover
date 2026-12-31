@@ -4,11 +4,15 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pino } from "pino";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { createInterpreter, LlmError, type Completion } from "../src/llm.js";
 
 const logLines: Record<string, unknown>[] = [];
 const logger = pino({}, { write: (line: string) => logLines.push(JSON.parse(line)) });
+
+// Each request interprets afresh, so one test cannot serve another from the cache.
+const complete = vi.fn<Completion>();
 
 let server: Server;
 let baseUrl: string;
@@ -17,7 +21,11 @@ let webDir: string;
 beforeAll(async () => {
   webDir = await mkdtemp(join(tmpdir(), "handover-web-"));
   await writeFile(join(webDir, "index.html"), "<title>placeholder</title>");
-  server = createApp({ logger, webDir }).listen(0);
+  server = createApp({
+    logger,
+    webDir,
+    interpret: (input, log) => createInterpreter({ complete, model: "m" })(input, log),
+  }).listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -29,6 +37,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   logLines.length = 0;
+  complete.mockReset();
 });
 
 const hotel = { id: "lumen-sg", name: "Lumen Boutique Hotel", timezone: "+08:00" };
@@ -92,47 +101,68 @@ describe("POST /handover with an empty feed", () => {
   });
 });
 
-describe("POST /handover before the pipeline exists", () => {
-  it.each([
-    ["events", { ...emptyRequest, events: [event] }],
-    ["prose", { ...emptyRequest, proseText: "Room 112 aircon broken." }],
-  ])("returns 501 and no handover for %s", async (_name, body) => {
-    const response = await post(body);
+const generated = {
+  matters: [],
+  threads: [
+    {
+      entries: [{ id: "evt_0001", signal: "reported_done", quote: "Late check-in, smooth.", place: null }],
+      action: null,
+      urgencyReason: "information_only",
+      title: "Room 204 late check-in",
+      detail: "The check-in was smooth.",
+      relativeDates: [],
+      checkInRule: null,
+      ambiguities: [],
+    },
+  ],
+  stays: [],
+  translations: [],
+  omitted: [],
+};
+const reply = (content: string) => ({ content, finishReason: "stop" });
+
+describe("POST /handover with entries", () => {
+  it("returns the handover and logs every stage under the request ID", async () => {
+    complete.mockResolvedValueOnce(reply(JSON.stringify(generated)));
+
+    const response = await post({ ...emptyRequest, events: [event] });
     const json = await response.json();
 
-    expect(response.status).toBe(501);
-    expect(json.error.message).toEqual(expect.any(String));
-    expect(json).not.toHaveProperty("items");
+    expect(response.status).toBe(200);
+    expect(json.items).toMatchObject([{ priority: "fyi", state: "new_tonight", refs: ["evt_0001"] }]);
+    expect(json.sources.evt_0001.text).toBe(event.description);
+    const requestId = response.headers.get("x-request-id");
+    expect(requestId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(logLines.length).toBeGreaterThanOrEqual(3);
+    for (const line of logLines) expect(line).toMatchObject({ requestId, hotelId: "lumen-sg", morningDate: "2026-05-30" });
   });
 
-  it("logs how many events fall on each side of the cutoff", async () => {
-    await post({
-      ...emptyRequest,
-      events: [
-        event,
-        { ...event, id: "evt_0002", timestamp: "2026-05-27T01:00:00+08:00" },
-        { ...event, id: "evt_0003", timestamp: "2026-05-30T09:00:00+08:00" },
-      ],
-    });
+  it.each([
+    ["the output is rejected twice", () => complete.mockResolvedValue(reply("not json"))],
+    ["the API fails", () => complete.mockRejectedValue(new Error("secret upstream text"))],
+    ["the call reports its own error", () => complete.mockRejectedValue(new LlmError("no key"))],
+  ])("returns 502 and nothing that looks like a handover when %s", async (_name, arrange) => {
+    arrange();
+    const response = await post({ ...emptyRequest, events: [event] });
+    const json = await response.json();
 
-    expect(logLines).toContainEqual(
-      expect.objectContaining({
-        hotelId: "lumen-sg",
-        reason: "pipeline_not_built",
-        earlierEvents: 1,
-        tonightEvents: 1,
-        excludedByCutoff: 1,
-      }),
-    );
+    expect(response.status).toBe(502);
+    expect(Object.keys(json)).toEqual(["error"]);
+    expect(json.error.message).toContain("does not mean the night was clear");
+    expect(JSON.stringify([json, logLines])).not.toMatch(/secret upstream|Tan Wei Ming/);
+    expect(logLines.at(-1)).toMatchObject({ status: 502, hotelId: "lumen-sg", reason: expect.any(String) });
   });
 
-  it("accepts a null room and guest, and a status it has not seen", async () => {
+  it("accepts a null room and guest, and keeps an event with an unknown status open", async () => {
+    complete.mockResolvedValueOnce(reply(JSON.stringify({ ...generated, threads: [] , omitted: [] })));
+    complete.mockResolvedValueOnce(reply(JSON.stringify({ ...generated, threads: [] , omitted: [] })));
     const response = await post({
       ...emptyRequest,
       events: [{ ...event, room: null, guest: null, status: "escalated" }],
     });
 
-    expect(response.status).toBe(501);
+    expect(response.status).toBe(200);
+    expect((await response.json()).items).toMatchObject([{ priority: "pending", state: "new_tonight" }]);
   });
 });
 

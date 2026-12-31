@@ -1,19 +1,29 @@
+import { randomUUID } from "node:crypto";
 import express, { type ErrorRequestHandler } from "express";
 import type { Logger } from "pino";
+import { LlmError, type Interpreter } from "./llm.js";
+import { generateHandover } from "./pipeline.js";
 import { handoverRequest } from "./request.js";
 import { handoverResponse } from "./response.js";
-import { splitShift } from "./shift.js";
 
-export function createApp({ logger, webDir }: { logger: Logger; webDir: string }) {
+export function createApp({ logger, webDir, interpret }: { logger: Logger; webDir: string; interpret: Interpreter }) {
   const app = express();
+
+  app.use((_req, res, next) => {
+    res.locals.requestId = randomUUID();
+    res.locals.logger = logger.child({ requestId: res.locals.requestId });
+    res.setHeader("X-Request-Id", res.locals.requestId);
+    next();
+  });
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });
 
-  app.post("/handover", express.json({ limit: "1mb" }), (req, res) => {
+  app.post("/handover", express.json({ limit: "1mb" }), async (req, res) => {
+    let log: Logger = res.locals.logger;
     if (!req.is("application/json")) {
-      logger.warn({ reason: "not_json_content_type" }, "handover rejected");
+      log.warn({ stage: "validate", reason: "not_json_content_type" }, "handover rejected");
       res.status(415).json({ error: { message: "Send the body with Content-Type: application/json." } });
       return;
     }
@@ -24,8 +34,9 @@ export function createApp({ logger, webDir }: { logger: Logger; webDir: string }
         path: issue.path.join("."),
         message: issue.message,
       }));
-      logger.warn(
+      log.warn(
         {
+          stage: "validate",
           hotelId: req.body?.hotel?.id,
           morningDate: req.body?.morningDate,
           reason: "invalid_request",
@@ -38,10 +49,11 @@ export function createApp({ logger, webDir }: { logger: Logger; webDir: string }
     }
 
     const { hotel, events, proseText, morningDate } = parsed.data;
-    const context = { hotelId: hotel.id, morningDate };
+    log = log.child({ hotelId: hotel.id, morningDate });
+    res.locals.logger = log;
 
     if (events.length === 0 && proseText.trim() === "") {
-      logger.warn({ ...context, reason: "empty_feed" }, "handover has no input");
+      log.warn({ stage: "validate", reason: "empty_feed" }, "handover has no input");
       res.json(
         handoverResponse.parse({
           morningDate,
@@ -54,37 +66,28 @@ export function createApp({ logger, webDir }: { logger: Logger; webDir: string }
       return;
     }
 
-    const shift = splitShift(events, morningDate, hotel.timezone);
-    logger.warn(
-      {
-        ...context,
-        reason: "pipeline_not_built",
-        earlierEvents: shift.earlier.length,
-        tonightEvents: shift.tonight.length,
-        excludedByCutoff: shift.excluded.length,
-      },
-      "handover not generated",
-    );
-    res.status(501).json({
-      error: { message: "Handover generation is not built yet. This does not mean the night was clear." },
-    });
+    res.json(await generateHandover(parsed.data, interpret, log));
   });
 
   app.use(express.static(webDir));
 
   const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
-    // body-parser marks client mistakes (bad JSON, too large) with a 4xx status.
-    const status = error.status >= 400 && error.status < 500 ? error.status : 500;
-    // body-parser errors carry the raw body, which holds guest data, so only 500s log the error.
-    if (status === 500) logger.error({ err: error, status }, "request failed");
-    else logger.warn({ reason: error.type, status }, "request failed");
-    const message =
-      error.type === "entity.parse.failed"
-        ? "Request body is not valid JSON."
-        : status === 500
-          ? "Internal error."
-          : error.message;
-    res.status(status).json({ error: { message } });
+    const log: Logger = res.locals.logger;
+    const respond = (status: number, message: string) => res.status(status).json({ error: { message } });
+
+    if (error instanceof LlmError) {
+      log.error({ status: error.status, reason: error.message }, "handover not generated");
+      respond(error.status, "The handover could not be generated. This does not mean the night was clear.");
+    } else if (error.status >= 400 && error.status < 500) {
+      // body-parser marks client mistakes with a 4xx status. Its errors carry the raw body, so only the type is logged.
+      log.warn({ stage: "validate", reason: error.type, status: error.status }, "request failed");
+      respond(error.status, error.type === "entity.parse.failed" ? "Request body is not valid JSON." : error.message);
+    } else {
+      // The stack locates the bug. The message is left out because it could quote guest data.
+      const stack = error instanceof Error ? error.stack?.split("\n").filter((line) => /^\s+at /.test(line)) : undefined;
+      log.error({ status: 500, reason: error?.name, stack }, "request failed");
+      respond(500, "Internal error. This does not mean the night was clear.");
+    }
   };
   app.use(handleError);
 

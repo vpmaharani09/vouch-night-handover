@@ -1,0 +1,545 @@
+{
+ "matters": [
+  {
+   "id": "evt_0001",
+   "labels": [
+    "Room 204 arrival"
+   ]
+  },
+  {
+   "id": "evt_0002",
+   "labels": [
+    "Room 112 aircon fault"
+   ]
+  },
+  {
+   "id": "evt_0003",
+   "labels": [
+    "Passport scanning and immigration submission"
+   ]
+  },
+  {
+   "id": "evt_0004",
+   "labels": [
+    "Room 210 noise complaint"
+   ]
+  },
+  {
+   "id": "evt_0005",
+   "labels": [
+    "Room 118 lost keycard"
+   ]
+  },
+  {
+   "id": "evt_0024",
+   "labels": [
+    "Room 205 arrival"
+   ]
+  },
+  {
+   "id": "evt_0006",
+   "labels": [
+    "Room 309 booking name mismatch"
+   ]
+  },
+  {
+   "id": "evt_0007",
+   "labels": [
+    "Room 309 deposit not collected"
+   ]
+  },
+  {
+   "id": "evt_0008",
+   "labels": [
+    "Second-floor corridor leak near room 215"
+   ]
+  },
+  {
+   "id": "evt_0009",
+   "labels": [
+    "Passport scanning and immigration submission"
+   ]
+  },
+  {
+   "id": "evt_0010",
+   "labels": [
+    "Room 312 no-show charge"
+   ]
+  },
+  {
+   "id": "evt_0011",
+   "labels": [
+    "Walk-in turned away"
+   ]
+  },
+  {
+   "id": "prose_002",
+   "labels": []
+  },
+  {
+   "id": "prose_003",
+   "labels": [
+    "Room 210 arrival"
+   ]
+  },
+  {
+   "id": "prose_004",
+   "labels": []
+  },
+  {
+   "id": "prose_005",
+   "labels": [
+    "Room 112 aircon fault"
+   ]
+  },
+  {
+   "id": "prose_006",
+   "labels": [
+    "Second-floor corridor leak near room 215"
+   ]
+  },
+  {
+   "id": "prose_007",
+   "labels": [
+    "Room 312 no-show charge"
+   ]
+  },
+  {
+   "id": "prose_008",
+   "labels": [
+    "Upper-floor wifi dropping"
+   ]
+  },
+  {
+   "id": "prose_009",
+   "labels": [
+    "Room 309 deposit not collected"
+   ]
+  },
+  {
+   "id": "prose_010",
+   "labels": [
+    "Room 205 occupancy mismatch"
+   ]
+  },
+  {
+   "id": "prose_011",
+   "labels": [
+    "Room 208 safe stuck"
+   ]
+  },
+  {
+   "id": "prose_012",
+   "labels": [
+    "Back-office coffee machine fault"
+   ]
+  },
+  {
+   "id": "evt_0012",
+   "labels": [
+    "Room 312 no-show charge"
+   ]
+  },
+  {
+   "id": "evt_0013",
+   "labels": [
+    "Second-floor corridor leak near room 215"
+   ]
+  },
+  {
+   "id": "evt_0015",
+   "labels": [
+    "Breakfast opening complaint"
+   ]
+  },
+  {
+   "id": "evt_0016",
+   "labels": [
+    "Room 301 guest unwell"
+   ]
+  },
+  {
+   "id": "evt_0017",
+   "labels": [
+    "Room 220 deposit refund and invoice"
+   ]
+  },
+  {
+   "id": "prose_001",
+   "labels": []
+  }
+ ],
+ "threads": [
+  {
+   "entries": [
+    {
+     "id": "evt_0002",
+     "signal": "open",
+     "quote": "Aircon not cooling.",
+     "place": "room 112"
+    },
+    {
+     "id": "prose_005",
+     "signal": "planned",
+     "quote": "the part needs to be ordered in, will take a few days",
+     "place": "Room 112"
+    }
+   ],
+   "action": "Keep room 112 out of order and follow up on the compressor part order.",
+   "urgencyReason": "room_unavailable",
+   "title": "Room 112 aircon fault",
+   "detail": "Room 112's aircon was not cooling, and the guest was moved to room 115 for the night. Maintenance says the compressor part must be ordered and will take a few days, so room 112 remains out of order; the guest is still in 115.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0003",
+     "signal": "open",
+     "quote": "Needs to be scanned and submitted.",
+     "place": "room 204"
+    },
+    {
+     "id": "evt_0009",
+     "signal": "open",
+     "quote": "All need scanning and submitting.",
+     "place": "rooms 207, 210, 211"
+    }
+   ],
+   "action": "Scan and submit the outstanding passports for rooms 204, 207, 210 and 211 to the immigration reporting system.",
+   "urgencyReason": "legal_deadline",
+   "title": "Passport scanning and immigration submission outstanding",
+   "detail": "Room 204's passport was not scanned because the scanner was offline. The scanner was offline again and three passports for rooms 207, 210 and 211 could not be scanned; all need scanning and submitting.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0008",
+     "signal": "open",
+     "quote": "Needs follow-up.",
+     "place": "2nd floor corridor near room 215"
+    },
+    {
+     "id": "prose_006",
+     "signal": "open",
+     "quote": "Still not fixed.",
+     "place": "2nd floor corridor (near 215)"
+    },
+    {
+     "id": "evt_0013",
+     "signal": "reported_done",
+     "quote": "building management attended, leak stopped, area mopped and dry. Resolved.",
+     "place": "2nd floor corridor leak near room 215"
+    }
+   ],
+   "action": null,
+   "urgencyReason": "minor_fault",
+   "title": "Second-floor corridor leak near room 215",
+   "detail": "A water leak in the second-floor corridor near room 215 was reported and later worsened, with a bucket and wet-floor sign placed. Building management attended and the leak stopped, with the area mopped and dry.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0010",
+     "signal": "open",
+     "quote": "NOT yet charged - leaving for morning team to decide.",
+     "place": "312"
+    },
+    {
+     "id": "prose_007",
+     "signal": "reported_done",
+     "quote": "我已经按 booking terms 帮他收了一晚的费用了，这件事 settle 了。",
+     "place": "312"
+    },
+    {
+     "id": "evt_0012",
+     "signal": "open",
+     "quote": "Needs investigation before charge is confirmed or reversed.",
+     "place": "312"
+    }
+   ],
+   "action": "Investigate the guest's claim that he cancelled at 21:00 before confirming or reversing the no-show charge.",
+   "urgencyReason": "billing_dispute_or_approval",
+   "title": "Room 312 no-show charge disputed",
+   "detail": "A guaranteed one-night booking for Lim Boon Heng did not arrive by the 02:00 cutoff, and the no-show charge was left for the morning team. A later entry says the one-night charge was collected and settled, but the guest disputes it and says he phoned to cancel at 21:00 within the cancellation window; the charge needs investigation before it is confirmed or reversed.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": [
+    "One entry says the no-show charge was collected and settled, while another says it is disputed and needs investigation."
+   ]
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0006",
+     "signal": "open",
+     "quote": "Morning team to confirm with OTA.",
+     "place": "309"
+    }
+   ],
+   "action": "Confirm the booking name with the OTA.",
+   "urgencyReason": "identity_or_booking_check",
+   "title": "Room 309 booking name mismatch",
+   "detail": "The booking name 'J. Suthar' did not match the passport name 'Jaydeep Suthkumar'; staff verified the booking confirmation email and selfie against the passport and allowed entry. The morning team is to confirm with the OTA.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [
+    {
+     "id": "evt_0006",
+     "quote": "Guest staying 4 nights.",
+     "nights": 4
+    }
+   ],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0007",
+     "signal": "open",
+     "quote": "No deposit collected.",
+     "place": "309"
+    },
+    {
+     "id": "prose_009",
+     "signal": "open",
+     "quote": "Still no deposit on file.",
+     "place": "309"
+    }
+   ],
+   "action": "Collect the SGD 100 deposit from the room 309 guest.",
+   "urgencyReason": "money_at_risk_before_departure",
+   "title": "Room 309 deposit not collected",
+   "detail": "The card for the SGD 100 deposit was declined and the guest said he would settle in the morning; no deposit was collected. A later entry says the deposit is still not settled and none is on file.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "prose_010",
+     "signal": "open",
+     "quote": "someone should reconcile this before we keep billing him for the room",
+     "place": "205"
+    },
+    {
+     "id": "evt_0024",
+     "signal": "none",
+     "quote": null,
+     "place": null
+    }
+   ],
+   "action": "Reconcile room 205's occupancy and billing with the guest's stay.",
+   "urgencyReason": "occupancy_mismatch",
+   "title": "Room 205 occupancy mismatch",
+   "detail": "The system shows Daniel Chen in room 205 as in-house, but staff found the door ajar, the bed not slept in and no luggage, and flagged that he may have checked out early without it being recorded.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [
+    {
+     "id": "evt_0024",
+     "quote": "staying 4 nights through Saturday 30 May",
+     "nights": 4
+    }
+   ],
+   "ambiguities": [
+    "The system shows the guest in-house while staff found the room apparently unused."
+   ]
+  },
+  {
+   "entries": [
+    {
+     "id": "prose_011",
+     "signal": "open",
+     "quote": "要尽快找维修或保险箱公司来开，不然他走不了。",
+     "place": "208"
+    }
+   ],
+   "action": "Arrange for maintenance or a safe company to open the room 208 safe.",
+   "urgencyReason": "guest_blocked",
+   "title": "Room 208 safe stuck",
+   "detail": "The room 208 guest reported that the safe will not open, with his passport and some cash locked inside; resetting the code did not work. He is due to check out early tomorrow morning for a flight and cannot leave until it is opened.",
+   "relativeDates": [
+    {
+     "id": "prose_011",
+     "quote": "明天一早要退房赶飞机",
+     "kind": "next_day",
+     "about": "departure"
+    }
+   ],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "prose_008",
+     "signal": "assumed_done",
+     "quote": "so I assume it sorted itself out",
+     "place": "one of the upper floor rooms"
+    }
+   ],
+   "action": "Check whether the upper-floor wifi issue is still occurring.",
+   "urgencyReason": "minor_fault",
+   "title": "Upper-floor wifi dropping",
+   "detail": "A guest called from an unidentified upper-floor room around 3am to say the wifi kept dropping; the line cut off and the room was not identified. The guest said they would come back down if it was still bad but never did, and staff assume it sorted itself out.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": [
+    "The room reporting the wifi problem was not identified."
+   ]
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0015",
+     "signal": "open",
+     "quote": "guest angry abt breakfast, said someone promised 6am opening, kitchen not open",
+     "place": null
+    }
+   ],
+   "action": "Follow up on the breakfast opening complaint and the promised 6am opening.",
+   "urgencyReason": "guest_complaint",
+   "title": "Breakfast opening complaint",
+   "detail": "A guest was angry about breakfast, saying someone promised a 6am opening but the kitchen was not open.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0016",
+     "signal": "none",
+     "quote": null,
+     "place": "301"
+    }
+   ],
+   "action": "Check on the room 301 guest's wellbeing.",
+   "urgencyReason": "guest_welfare",
+   "title": "Room 301 guest unwell",
+   "detail": "The room 301 guest felt unwell and asked for medication; she was advised, declined an ambulance and said she was okay. The entry is logged for awareness.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "evt_0017",
+     "signal": "open",
+     "quote": "requested deposit refund (SGD 100) and an invoice",
+     "place": "220"
+    }
+   ],
+   "action": "Process the SGD 100 deposit refund and invoice for the room 220 guest.",
+   "urgencyReason": "money_at_risk_before_departure",
+   "title": "Room 220 deposit refund and invoice",
+   "detail": "The room 220 guest, leaving at 05:30, requested a SGD 100 deposit refund and an invoice.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  },
+  {
+   "entries": [
+    {
+     "id": "prose_012",
+     "signal": "open",
+     "quote": "Coffee machine in the back is acting up too",
+     "place": "in the back"
+    }
+   ],
+   "action": "Have the back-office coffee machine checked during the day.",
+   "urgencyReason": "minor_fault",
+   "title": "Back-office coffee machine fault",
+   "detail": "The coffee machine in the back is acting up, noted as a daytime problem.",
+   "relativeDates": [],
+   "checkInRule": null,
+   "stays": [],
+   "ambiguities": []
+  }
+ ],
+ "stays": [
+  {
+   "id": "evt_0024",
+   "quote": "staying 4 nights through Saturday 30 May",
+   "nights": 4
+  },
+  {
+   "id": "evt_0006",
+   "quote": "Guest staying 4 nights.",
+   "nights": 4
+  }
+ ],
+ "translations": [
+  {
+   "id": "prose_007",
+   "text": "- 312 no-show (last night's guaranteed booking) — I have already collected one night's charge from him per the booking terms, this matter is settled."
+  },
+  {
+   "id": "prose_011",
+   "text": "- The guest in room 208 just came down to say the room safe will not open; his passport and some cash are locked inside, and he is due to check out early tomorrow morning for a flight. Resetting the code did not work either; maintenance or a safe company needs to be found as soon as possible to open it, otherwise he cannot leave."
+  }
+ ],
+ "omitted": [
+  {
+   "id": "evt_0001",
+   "reason": "routine_closed",
+   "quote": "Late check-in, smooth. Keycard issued. Deposit SGD 100 taken on card."
+  },
+  {
+   "id": "evt_0004",
+   "reason": "routine_closed",
+   "quote": "Called 210, occupants apologised, noise stopped."
+  },
+  {
+   "id": "evt_0005",
+   "reason": "routine_closed",
+   "quote": "Reissued after ID check, old card deactivated."
+  },
+  {
+   "id": "evt_0011",
+   "reason": "routine_closed",
+   "quote": "Turned away politely, recommended nearby property."
+  },
+  {
+   "id": "prose_002",
+   "reason": "no_operational_content",
+   "quote": null
+  },
+  {
+   "id": "prose_003",
+   "reason": "routine_closed",
+   "quote": "all fine, deposit taken"
+  },
+  {
+   "id": "prose_004",
+   "reason": "no_operational_content",
+   "quote": null
+  },
+  {
+   "id": "prose_001",
+   "reason": "no_operational_content",
+   "quote": null
+  }
+ ]
+}

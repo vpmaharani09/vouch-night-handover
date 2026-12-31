@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Entry } from "./entries.js";
 import { omissionReason } from "./response.js";
 
 const signal = z.enum(["reported_done", "assumed_done", "planned", "open", "none"]);
@@ -20,46 +19,38 @@ export const urgencyReason = z.enum([
   "information_only",
 ]);
 
-export const interpretationSchema = z.object({
-  threads: z.array(
+const thread = z.object({
+  entries: z
+    .array(z.object({ id: z.string(), signal, quote: z.string().nullish(), place: z.string().nullish() }))
+    .min(1),
+  action: z.string().nullish(),
+  urgencyReason,
+  title: z.string().min(1),
+  detail: z.string().min(1),
+  relativeDates: z.array(
     z.object({
-      entries: z.array(z.object({ id: z.string(), signal, quote: z.string().nullish() })).min(1),
-      urgencyReason,
-      title: z.string().min(1),
-      detail: z.string().min(1),
-      ambiguities: z.array(z.string()),
+      id: z.string(),
+      quote: z.string().min(1),
+      kind: z.enum(["next_day", "clear", "unclear"]),
+      about: z.enum(["departure", "other"]),
     }),
   ),
-  translations: z.array(z.object({ id: z.string(), text: z.string().min(1) })),
-  omitted: z.array(z.object({ id: z.string(), reason: omissionReason })),
+  checkInRule: z
+    .object({ id: z.string(), quote: z.string().min(1), hours: z.number().positive(), rooms: z.array(z.string()) })
+    .nullish(),
+  ambiguities: z.array(z.string()),
 });
 
+export const interpretationSchema = z.object({
+  // Listed before the threads so that the model separates matters before it groups entries.
+  matters: z.array(z.object({ id: z.string(), labels: z.array(z.string()) })),
+  threads: z.array(thread),
+  stays: z.array(z.object({ id: z.string(), quote: z.string().min(1), nights: z.number().int().positive() })),
+  translations: z.array(z.object({ id: z.string(), text: z.string().min(1) })),
+  omitted: z.array(z.object({ id: z.string(), reason: omissionReason, quote: z.string().nullish() })),
+});
+
+export type Signal = z.infer<typeof signal>;
+export type UrgencyReason = z.infer<typeof urgencyReason>;
+export type Thread = z.infer<typeof thread>;
 export type Interpretation = z.infer<typeof interpretationSchema>;
-
-export interface FailedCheck {
-  id: string;
-  problem: string;
-}
-
-export function checkReferences(interpretation: Interpretation, entries: Entry[]) {
-  const sources = new Map(entries.map((entry) => [entry.id, entry.text]));
-  const failed: FailedCheck[] = [];
-  const unknown = (id: string) => {
-    if (sources.has(id)) return false;
-    failed.push({ id, problem: "unknown ID" });
-    return true;
-  };
-
-  for (const thread of interpretation.threads) {
-    for (const { id, signal, quote } of thread.entries) {
-      if (unknown(id)) continue;
-      if (!quote) {
-        if (signal !== "none") failed.push({ id, problem: `signal "${signal}" has no quote` });
-      } else if (!sources.get(id)!.includes(quote)) {
-        failed.push({ id, problem: "quote is not an exact substring of the entry text" });
-      }
-    }
-  }
-  for (const { id } of [...interpretation.translations, ...interpretation.omitted]) unknown(id);
-  return failed;
-}

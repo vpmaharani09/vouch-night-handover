@@ -9,19 +9,27 @@ export interface Entry {
   morning: string | null;
   text: string;
   loggedAt?: string;
+  // Hotel-local "YYYY-MM-DD HH:MM", so later steps need no timezone handling.
+  localTime?: string;
   type?: string;
   room?: string | null;
   guest?: string | null;
   status?: string;
 }
 
+export const isCheckIn = ({ type }: Entry) => /^check[_ -]?in(?![a-z])/i.test(type ?? "");
+
 const HOUR_MS = 60 * 60 * 1000;
 
-function morningOf(timestamp: string, timezone: string) {
+function hotelTime(timestamp: string, timezone: string) {
   const offset = Date.parse("1970-01-01T00:00:00Z") - Date.parse(`1970-01-01T00:00:00${timezone}`);
+  const local = Date.parse(timestamp) + offset;
   // A shift includes 07:00 itself, hence the extra millisecond.
-  const shifted = Date.parse(timestamp) + offset - 7 * HOUR_MS - 1 + 24 * HOUR_MS;
-  return new Date(shifted).toISOString().slice(0, 10);
+  const shifted = local - 7 * HOUR_MS - 1 + 24 * HOUR_MS;
+  return {
+    localTime: new Date(local).toISOString().slice(0, 16).replace("T", " "),
+    morning: new Date(shifted).toISOString().slice(0, 10),
+  };
 }
 
 export function prepareEntries({ hotel, events, proseText, morningDate }: HandoverRequest) {
@@ -29,7 +37,7 @@ export function prepareEntries({ hotel, events, proseText, morningDate }: Handov
   const eventEntries: Entry[] = [...shift.earlier, ...shift.tonight].map((event) => ({
     id: event.id,
     kind: "event",
-    morning: morningOf(event.timestamp, hotel.timezone),
+    ...hotelTime(event.timestamp, hotel.timezone),
     text: event.description,
     loggedAt: event.timestamp,
     type: event.type,
