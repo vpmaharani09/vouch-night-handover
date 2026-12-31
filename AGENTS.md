@@ -22,6 +22,7 @@ Run from the repository root (npm workspaces `server/`, `web/`). Node 24.
 | `npm run typecheck` | TypeScript, no output |
 | `npm run build` | Build the React app and the server |
 | `npm start` | Serve the API and the React build on `process.env.PORT` |
+| `npm run live -- YYYY-MM-DD` | Send the sample to DeepSeek and print the result; reads `.env` |
 
 Render: build `npm ci --include=dev && npm run build`, start `npm start`.
 
@@ -29,7 +30,7 @@ Render: build `npm ci --include=dev && npm run build`, start `npm start`.
 
 - `server/` Express API, pipeline and tests
 - `web/` React app
-- `data/` sample input, read only by `GET /sample` and by tests
+- `data/` sample input, read only by `GET /sample`, the live command and tests
 
 ## Endpoints
 

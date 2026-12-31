@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const omissionReason = z.enum(["routine_closed", "no_operational_content"]);
+
 const item = z.object({
   id: z.string(),
   title: z.string(),
@@ -23,7 +25,7 @@ export const handoverResponse = z.object({
   items: z.array(item),
   sources: z.record(z.string(), source),
   warnings: z.array(z.string()),
-  omitted: z.array(z.object({ ref: z.string(), reason: z.enum(["routine_closed"]) })),
+  omitted: z.array(z.object({ ref: z.string(), reason: omissionReason })),
 });
 
 export type HandoverResponse = z.infer<typeof handoverResponse>;

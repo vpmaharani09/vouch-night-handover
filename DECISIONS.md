@@ -60,6 +60,22 @@ AI assistance before the start time:
 - Planned, not built: omitted no-content entries get no undated warning.
 - Limit: code will reject `no_operational_content` for excerpts with a digit, but spotting a
   reported problem without a digit depends on the model.
+- A heading date without a year is dated only when its weekday fixes the year; otherwise the
+  night is undated.
+- A heading with no date resets the night, unless it is deeper than the night heading.
+- Limit: night headings are read only from Markdown headings with ISO or English dates; other
+  nights are undated. Lines with no blank line or bullet between them form one excerpt.
+- One 60 s deadline covers both attempts; SDK retries are off so they cannot outlast it.
+- Only rejected output is retried. API errors fail at once.
+- Output that still fails the ID or quote check is returned with the failures listed and is
+  not cached. The fallback that shows those entries verbatim is planned, not built.
+- The cache is in memory, holds 100 results and is lost on restart.
+- AI mistake, found in a live run: the model omitted a reported coffee machine fault as
+  `no_operational_content`. After a prompt change it got its own thread in 3 of 3 runs.
+- AI mistake, found in live runs: the model omits tonight's routine entries and the check-in
+  that the passport deadline depends on. The prompt did not fix it; code checks are needed.
+- Known gap in live runs: the 309 booking check and deposit are often merged into one thread,
+  and the unclear checkout date is not always flagged.
 
 ## Skipped
 

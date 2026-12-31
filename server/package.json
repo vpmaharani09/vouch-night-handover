@@ -6,10 +6,12 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "live": "npm run build && node --env-file=../.env dist/live.js"
   },
   "dependencies": {
     "express": "^5.3.0",
+    "openai": "^7.83.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
