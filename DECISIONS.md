@@ -2,36 +2,37 @@
 
 ## Time
 
-Start: 2026-12-31 15:37 WIB.
-Stop: 17:43
+Start: 2026-12-31 15:34 WIB.
+Two-hour mark: 17:34 WIB. The first version was live at about that time.
+Stop: 17:52 WIB. The extra time went to review fixes and documentation.
 
 ## Preparation before the start time
 
-In my words:
+I used Claude as a planning partner, and I made the final decisions.
 
-- I reviewed the assessment brief and independently evaluated and selected the technology
-  stack and overall implementation approach.
-- I prepared the implementation phase plan and DESIGN.md, defining the requirements,
-  architecture, technical direction, and development priorities.
-- I reviewed the planned implementation steps and made the final decisions on scope and
-  technical trade-offs.
+- I compared options with Claude and chose React, Express, DeepSeek and Render, with no
+  database, to fit the two-hour scope.
+- Claude drafted the phase prompts and DESIGN.md. I reviewed them, asked for changes and
+  chose the final page design.
 
-AI assistance before the start time:
+## AI assistance during the build
 
-- Claude Code read the brief, DESIGN.md and the sample data, and drafted the list of data
-  contradictions and gaps, the split between code and LLM, the expected items for 29 and
-  30 May, the risks and the cut order. A Claude subagent read the DeepSeek API docs.
-- I approved that plan with the decisions below.
+- Claude Code read the brief and the data and drafted the plan, including the data gaps and
+  the expected items for 29 and 30 May. A Claude subagent read the DeepSeek API docs. I
+  approved the plan with the decisions below.
+- Claude Code wrote the code, the tests and most of this file.
+- I also used Claude in claude.ai to check the reports, draft my replies and help write
+  parts of this file.
+- I decided what to accept, checked the page by hand and approved every commit.
 
-AI assistance during the build:
-
-- Claude Code wrote the code, the tests, the prompt and the drafts of these documents. I set the
-  requirements for each phase, reviewed the output and approved every commit.
+The first commits said I did the preparation independently. That was not accurate, so I
+corrected it here.
 
 ## Changes after the two-hour mark
 
-An independent review found faults in the finished work. These fixes were made after the two-hour
-mark, each with a failing test first. The prompt was not changed.
+A separate Claude Code session, which had not seen the build conversation, reviewed the
+finished work and found faults. These fixes were made after the two-hour mark, each with a
+failing test first. The prompt was not changed.
 
 - Night ranges such as "27-28 May 2026" and dates such as "30/05/2026" are read. A heading with
   another day number that cannot be placed leaves the log undated, with a warning.
