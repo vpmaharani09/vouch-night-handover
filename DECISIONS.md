@@ -53,7 +53,7 @@ mark, each with a failing test first. The prompt was not changed.
 - A browser page: date choice, three priority sections, warnings, original source text per item,
   and loading, failure with retry and empty feed states.
 - Structured logs: each request has an ID, and handover lines carry the hotel, the morning, the
-  stage and the reason, so a bad handover can be traced without logging guest text.
+  stage and the reason, so a bad handover can be traced. Guest text is not logged, except as noted in Known limits.
 - Tests with Vitest, and an eval that runs the real model and compares it with expected items.
 
 ## Skipped
@@ -162,7 +162,7 @@ Code applies these to the signals the model returns with quotes.
 
 The model is given the log text as data and returns JSON. Code checks it before anything is shown.
 A failed check causes one retry. If an item still fails, its source text is shown as written with a
-warning. A missing translation only adds a warning. A failed model call returns 502, never an empty
+warning, with one exception listed in Known limits. A missing translation only adds a warning. A failed model call returns 502, never an empty
 handover. Source text on the page is always the input text, not model output.
 
 | Rule | Example from the sample |
@@ -180,7 +180,8 @@ handover. Source text on the page is always the input text, not model output.
 
 Final `npm run eval -- --compare` on 2026-12-31, 8 uncached runs per model with all calls in
 parallel: 3 for each morning, one with other rooms, names, order and languages, one with an
-extra injected instruction.
+extra injected instruction. The eval output was not saved in the repo, so these figures, and the
+run counts elsewhere in this file, cannot be checked from it.
 
 | | `deepseek-flash` | `deepseek-v4-pro` |
 |---|---|---|
@@ -223,6 +224,19 @@ Review findings not fixed:
 - Medical urgency: the reason "guest welfare" is always `pending`, even in an emergency. There is no
   separate reason for a medical emergency.
 - Large feeds: see below.
+
+Also raised by the review, checked against the code and not fixed:
+
+- A problem written only in a heading, such as "## Room 204 flooded", never appears.
+- An open problem can be omitted as `routine_closed`: a prose quote such as "remains broken", or an
+  event marked resolved whose text says "still not fixed".
+- If the model lists two matters for one entry but returns one thread, the other is lost.
+- A thread that fails its checks twice can be omitted instead of shown as written.
+- An invented translation of an English entry counts as evidence, for names and approvals too.
+- "2 days from check-in" can be computed as 2 hours, because the unit is not checked.
+- A new problem can show as `still_open` when an older entry is cited as background.
+- A rejected request logs `hotel.id` and `morningDate` unchecked. A failed check logs no entry ID.
+- The date control is missing during the first load and when `GET /sample` fails.
 
 Unseen input:
 
