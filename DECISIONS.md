@@ -286,18 +286,21 @@ times to find faults that mocked tests cannot show.
 
 ## Hours 3-6
 
-1. Fix the review findings that remain, starting with approval wording, place matching and
-   medical urgency, because they can produce a wrong handover on unseen logs.
-2. Stop separate issues from merging, such as the two for room 309, with a check in code,
+1. Stop problems from disappearing without a warning: text that is only in a heading, open
+   issues omitted as routine_closed, a second matter lost from one entry, and failed threads
+   that are omitted. These come first because a manager cannot notice what is missing.
+2. Fix approval wording, place matching and medical urgency, which can give a wrong state or
+   priority on unseen logs.
+3. Stop separate issues from merging, such as the two for room 309, with a check in code,
    and measure it over many runs.
-3. Build an eval set from more hotels, languages and prose layouts, and run it before each
+4. Build an eval set from more hotels, languages and prose layouts, and run it before each
    prompt or model change.
-4. Do the privacy review and add a login. Both must be done before using real guest data.
-5. Store handovers and resolutions, so each night builds on the last and staff can correct
+5. Do the privacy review and add a login. Both must be done before using real guest data.
+6. Store handovers and resolutions, so each night builds on the last and staff can correct
    an item.
-6. Handle long feeds by interpreting them in parts, and add a fallback model.
-7. Add an overall spend cap and alerts on 502s and rejected outputs.
-8. Show omitted entries on the page, and add browser tests for clicks.
+7. Handle long feeds by interpreting them in parts, and add a fallback model.
+8. Add an overall spend cap and alerts on 502s and rejected outputs.
+9. Show omitted entries on the page, and add browser tests for clicks.
 
 ## One thing that surprised me
 
