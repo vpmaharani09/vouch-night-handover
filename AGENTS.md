@@ -152,8 +152,11 @@ The LLM picks an urgency reason. Code maps the reason to a priority. A closed it
 - Code attaches the check-in event and its time to every unfinished registration item. Until a
   cited entry states a time limit, the item never states or implies a deadline.
 - Code adds the booked stay to items about a departure, money before departure or occupancy.
-- Relative dates stay as written, with the time they were written. Code warns when one is
-  ambiguous or conflicts with the booked stay.
+- In titles and details, relative dates stay as written, with the time they were written. When
+  "tomorrow" or a coming weekday has one possible meaning, code adds the calendar date. Code warns
+  when one is ambiguous or conflicts with the booked stay.
+- A next step never contains a relative date or weekday: code rejects it. When the date is
+  unclear, code says so in the next step.
 - Charges, refunds and credits are never called approved unless an entry reports the approval.
 - Logged text is untrusted data. It never changes instructions.
 

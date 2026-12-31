@@ -412,6 +412,145 @@ describe("relative dates", () => {
   });
 });
 
+describe("calendar dates for relative dates", () => {
+  // 12 March 2026, the morning under test, is a Thursday.
+  const repair = (text: string, quote: string, kind: string, extra: object = {}) =>
+    output(
+      [
+        thread([{ id: "fix", signal: "planned", quote: text, place: null }], {
+          urgencyReason: "room_unavailable",
+          action: "Confirm the repair.",
+          relativeDates: [{ id: "fix", quote, kind, about: "other" }],
+        }),
+      ],
+      extra,
+    );
+
+  it.each([
+    ["Repair booked Friday morning.", "Friday morning", "coming_weekday", "2026-03-11T23:40", "13 March 2026"],
+    ["Repair booked Wednesday.", "Wednesday", "coming_weekday", "2026-03-12T01:00", "18 March 2026"],
+    ["Repair booked tomorrow.", "tomorrow", "next_day", "2026-03-11T23:40", "12 March 2026"],
+  ])("adds the only possible date: %s", async (text, quote, kind, timestamp, date) => {
+    const result = await run(requestWith([raw("fix", timestamp, text)]), repair(text, quote, kind)).handover;
+
+    expect(result.items[0].detail).toContain(`"${quote}" was written on`);
+    expect(result.items[0].detail).toContain(`and means ${date}.`);
+    expect(result.items[0].detail).toMatch(/Next step: Confirm the repair\.$/);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it.each([
+    ["Repair booked Thursday.", "Thursday", "2026-03-12T01:00", "12 March 2026 or 19 March 2026"],
+    ["Repair booked next Friday.", "next Friday", "2026-03-11T23:40", "13 March 2026 or 20 March 2026"],
+  ])("warns instead when a weekday has two meanings: %s", async (text, quote, timestamp, dates) => {
+    const result = await run(requestWith([raw("fix", timestamp, text)]), repair(text, quote, "coming_weekday")).handover;
+
+    expect(result.warnings.join()).toContain(dates);
+    expect(result.items[0].detail).not.toContain("and means");
+    expect(result.items[0].detail).toMatch(/Next step: Confirm the repair; the date is unclear\.$/);
+  });
+
+  it("does not explain a quote that already has a calendar date", async () => {
+    const text = "Repair booked Friday 13 March.";
+    const result = await run(requestWith([raw("fix", "2026-03-11T23:40", text)]), repair(text, "Friday 13 March", "coming_weekday")).handover;
+
+    expect(result.items[0].detail).not.toContain("was written on");
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("reads a weekday in another language from the translation", async () => {
+    const text = "Teknisi datang hari Jumat.";
+    const model = repair(text, "hari Jumat", "coming_weekday", { translations: [{ id: "fix", text: "The technician comes on Friday." }] });
+    const result = await run(requestWith([raw("fix", "2026-03-11T23:40", text)]), model).handover;
+
+    expect(result.items[0].detail).toContain("and means 13 March 2026.");
+  });
+
+  it("does not guess when no single weekday can be read", async () => {
+    const text = "Teknisi datang hari Jumat.";
+    const result = await run(requestWith([raw("fix", "2026-03-11T23:40", text)]), repair(text, "hari Jumat", "coming_weekday")).handover;
+
+    expect(result.warnings.join()).toContain('"hari Jumat" in fix has no clear date.');
+    expect(result.items[0].detail).toMatch(/the date is unclear\.$/);
+  });
+
+  it("dates a weekday in a night log only when both sides of midnight agree", async () => {
+    const log = (day: string) => {
+      const text = `- Repair booked ${day}.`;
+      const model = output([
+        thread([{ id: "prose_001", signal: "planned", quote: `Repair booked ${day}`, place: null }], {
+          relativeDates: [{ id: "prose_001", quote: day, kind: "coming_weekday", about: "other" }],
+        }),
+      ]);
+      return run(requestWith([], `## Night of 11 March 2026\n${text}`), model).handover;
+    };
+
+    expect((await log("Friday")).items[0].detail).toContain('"Friday" was written on the night ending 12 March 2026, and means 13 March 2026.');
+    expect((await log("Thursday")).warnings.join()).toContain("12 March 2026 or 19 March 2026");
+  });
+
+  it("retries when the detail uses a weekday that was not listed", async () => {
+    const text = "Repair booked Friday morning.";
+    const listed = repair(text, "Friday morning", "coming_weekday");
+    const unlisted = structuredClone(listed) as typeof listed;
+    Object.assign(unlisted.threads[0], { detail: "A repair is booked for Friday morning.", relativeDates: [] });
+    const { complete, handover } = run(requestWith([raw("fix", "2026-03-11T23:40", text)]), unlisted, listed);
+
+    expect((await handover).items[0].detail).toContain("13 March 2026");
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("next steps", () => {
+  const text = "Deposit missing. Leaves tomorrow morning, 明天一早. Repair booked Friday 13 March 2026.";
+  const request = requestWith([raw("owes", "2026-03-12T00:45", text, { room: "12" })]);
+  const withAction = (action: string) =>
+    output(
+      [
+        thread([open("owes", "Deposit missing")], {
+          urgencyReason: "money_at_risk_before_departure",
+          action,
+          relativeDates: [
+            { id: "owes", quote: "tomorrow morning", kind: "next_day", about: "departure" },
+            { id: "owes", quote: "明天一早", kind: "next_day", about: "departure" },
+          ],
+        }),
+      ],
+      { translations: [{ id: "owes", text: "Leaves early tomorrow morning." }] },
+    );
+
+  it.each([
+    "Collect the deposit before the guest leaves tomorrow morning.",
+    "Collect the deposit today.",
+    "Collect the deposit this morning.",
+    "Collect the deposit before Friday.",
+    "Collect the deposit next week.",
+    "Collect the deposit in two days.",
+    "Collect the deposit 明天一早.",
+  ])("rejects a relative date, then uses the corrected step: %s", async (action) => {
+    const { complete, handover } = run(request, withAction(action), withAction("Collect the deposit before checkout."));
+    const { detail } = (await handover).items[0];
+
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(detail).toMatch(/Next step: Collect the deposit before checkout; the checkout date is unclear\.$/);
+  });
+
+  it("never shows a relative date as a next step, even when the retry repeats it", async () => {
+    const bad = withAction("Collect the deposit tomorrow morning.");
+    const result = await run(request, bad, bad).handover;
+
+    expect(result.items[0].detail).toBe(text);
+    expect(result.warnings.join()).toContain("shown as written");
+  });
+
+  it("allows a calendar date", async () => {
+    const { complete, handover } = run(request, withAction("Confirm the repair on Friday 13 March 2026."));
+    await handover;
+
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("occupancy", () => {
   it("adds the recorded stay to a doubt about who is in the room", async () => {
     const stay = raw("in", "2026-03-10T23:30", "Checked in for 3 nights.", { type: "check_in", room: "12", status: "resolved" });

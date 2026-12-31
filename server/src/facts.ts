@@ -2,7 +2,7 @@ import type { Entry } from "./entries.js";
 import { DATE, MONTH, readDate } from "./prose.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+export const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const NUMBER_WORDS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 // Capitalised words that are ordinary English in a handover rather than names.
 const COMMON_CAPITALS = new Set(["room", "rooms", "mr", "mrs", "ms", "english", "next", "id"]);

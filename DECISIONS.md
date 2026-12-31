@@ -84,6 +84,12 @@ AI assistance before the start time:
   as if current. Code now adds when it was written.
 - Code adds the check-in and its time to every unfinished registration item. No deadline is stated
   or implied until a cited entry logs the rule.
+- A next step with a relative date is rejected, because it is read later than it was written. Code
+  adds "the checkout date is unclear" when it cannot settle on one date.
+- Code dates "tomorrow" and coming weekdays only. The model decides whether a weekday was still to
+  come, so a wrong label leaves it undated or dates it wrongly.
+- AI mistake, found in live runs: the first wording of the next-step rule made the 309 merge more
+  common on 30 May (10 of 48 runs, against 1 of 32 before). A shorter wording gave 0 of 33.
 - Limit: a name the log never mentions is caught only when it is capitalised inside a sentence.
 
 ## Reconciliation rules
@@ -141,8 +147,14 @@ extra injected instruction.
 Known limits:
 
 - Runs are not fully repeatable, even at temperature 0. Rarely, the 309 booking check is merged into
-  the deposit item instead of being listed separately: 1 of 3 runs in that eval and 1 of 3 in an
-  earlier comparison, but 0 of 16 in the separate check. I accepted this rather than add a check.
+  the deposit item instead of being listed separately. I accepted this rather than add a check. With
+  the final prompt it happened in 1 of 17 runs for 29 May and 0 of 33 for 30 May. On 29 May the
+  merged item was also ranked `pending` instead of `act`.
+- "Today" and "tonight" get no calendar date.
+- A length of time such as "a few days" can still add "the date is unclear" to a next step, as for
+  112 on 29 May.
+- A next step can treat planned work as already due: on 30 May the 112 step says to confirm the repair
+  was completed, although it is planned for that same morning.
 - Paraphrases are not checked word by word. Checks cover rooms, names, amounts, dates, times and
   approvals. One run called the coffee machine "back office" when the log says "in the back".
 

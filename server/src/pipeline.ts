@@ -1,6 +1,6 @@
 import type { Logger } from "pino";
 import { statesTimeLimit } from "./checks.js";
-import { checkInDeadlines, checkInTimes, departureFindings, formatDate } from "./dates.js";
+import { checkInDeadlines, checkInTimes, departureFindings, formatDate, type Finding } from "./dates.js";
 import { prepareEntries, type Entry } from "./entries.js";
 import type { UrgencyReason } from "./interpretation.js";
 import type { Interpreter, Result } from "./llm.js";
@@ -85,9 +85,9 @@ function assemble({ entries, morningDate }: { entries: Entry[]; morningDate: str
       return;
     }
 
-    const findings = [];
+    const findings: Finding[] = [];
     if (resolved.open && failures.length === 0) {
-      findings.push(departureFindings(thread, cited, entries, interpretation.stays));
+      findings.push(departureFindings(thread, cited, entries, interpretation));
       if (thread.checkInRule) {
         findings.push(checkInDeadlines(thread.checkInRule, cited, entries, morningDate));
       } else if (thread.urgencyReason === "legal_deadline") {
@@ -101,7 +101,9 @@ function assemble({ entries, morningDate }: { entries: Entry[]; morningDate: str
     const verbatim = failures.length > 0;
     const title = verbatim ? verbatimTitle(cited) : thread.title;
     const reopened = resolved.reopenedTonight && !/re-?open/i.test(thread.detail) ? ["Reopened tonight after being recorded as done."] : [];
-    const action = thread.action && resolved.open ? [`Next step: ${thread.action}`] : [];
+    const unclearDate = findings.find((finding) => finding.unclearDate)?.unclearDate;
+    const nextStep = unclearDate ? `${thread.action?.replace(/[.\s]+$/, "")}; the ${unclearDate} is unclear.` : thread.action;
+    const action = thread.action && resolved.open ? [`Next step: ${nextStep}`] : [];
     const last = cited.at(-1)!;
     const stale =
       resolved.open && last.morning !== null && last.morning < morningDate
@@ -205,4 +207,3 @@ export async function generateHandover(request: HandoverRequest, interpret: Inte
   );
   return handover;
 }
-

@@ -31,7 +31,7 @@ const thread = z.object({
     z.object({
       id: z.string(),
       quote: z.string().min(1),
-      kind: z.enum(["next_day", "clear", "unclear"]),
+      kind: z.enum(["next_day", "coming_weekday", "clear", "unclear"]),
       about: z.enum(["departure", "other"]),
     }),
   ),

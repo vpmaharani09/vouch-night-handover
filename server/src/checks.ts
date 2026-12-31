@@ -1,6 +1,7 @@
 import { isCheckIn, type Entry } from "./entries.js";
-import { assertsApproval, ungroundedFacts } from "./facts.js";
+import { assertsApproval, ungroundedFacts, WEEKDAYS } from "./facts.js";
 import type { Interpretation, Thread } from "./interpretation.js";
+import { DATE } from "./prose.js";
 
 export interface FailedCheck {
   // Where the problem is: a thread, or a single entry.
@@ -21,6 +22,15 @@ const statesNumber = (quote: string, value: number) => new RegExp(`(?<!\\d)${val
 
 const TIME_LIMIT = /\b(?:deadlines?|overdue|past due|time limits?|within \d+)\b/i;
 export const statesTimeLimit = (texts: string[]) => texts.some((text) => TIME_LIMIT.test(text));
+
+const RELATIVE_DATE = new RegExp(
+  `\\b(?:today|tonight|tomorrow|yesterday|${WEEKDAYS.join("|")}` +
+    "|(?:this|next|last|coming) (?:morning|afternoon|evening|night|day|week|weekend|month)" +
+    "|in (?:\\d+|an?|one|two|three|a few|a couple of) (?:hour|day|week)s?)\\b",
+  "gi",
+);
+// "Friday 13 March" is a calendar date, so it is removed first.
+const relativeWords = (text: string) => text.replace(DATE, " ").match(RELATIVE_DATE) ?? [];
 
 export function mentionsRoom({ room, text }: Entry, wanted: string) {
   // "USD 16" is an amount, not room 16.
@@ -61,6 +71,20 @@ function checkThread(thread: Thread, index: number, sources: Map<string, Entry>,
     if (!related) fail("unrelated_entry", `${id} shares no room or guest with "${thread.title}"; remove it from that thread`);
   }
   for (const { id, quote } of thread.relativeDates) checkQuote(id, quote, "relative date");
+
+  const action = (thread.action ?? "").replace(DATE, " ").toLowerCase();
+  // The listed quotes cover languages the word list does not.
+  const repeated = [...relativeWords(action), ...thread.relativeDates.map(({ quote }) => quote).filter((quote) => action.includes(quote.toLowerCase()))];
+  if (repeated.length > 0) {
+    fail("relative_date_in_action", `the action of "${thread.title}" says "${repeated[0]}"; leave the date out, for example "before checkout"`);
+  }
+  // A date that is not listed cannot be worked out, so the reader would have to guess it.
+  const listed = thread.relativeDates.map(({ id, quote }) => `${quote} ${translations.get(id) ?? ""}`).join(" ").toLowerCase();
+  for (const word of relativeWords(`${thread.title}. ${thread.detail}`)) {
+    if ((word.toLowerCase() === "tomorrow" || WEEKDAYS.includes(word.toLowerCase())) && !listed.includes(word.toLowerCase())) {
+      fail("unlisted_relative_date", `the text of "${thread.title}" says "${word}"; list its exact words from the entry in relativeDates`);
+    }
+  }
 
   const rule = thread.checkInRule;
   if (rule) {

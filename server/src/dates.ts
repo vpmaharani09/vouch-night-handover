@@ -1,6 +1,8 @@
 import { mentionsRoom } from "./checks.js";
 import { isCheckIn, type Entry } from "./entries.js";
+import { WEEKDAYS } from "./facts.js";
 import type { Interpretation, Thread } from "./interpretation.js";
+import { DATE } from "./prose.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -17,6 +19,8 @@ export interface Finding {
   refs: string[];
   sentences: string[];
   warnings: string[];
+  // Added to the next step, which must not leave the reader to guess the date.
+  unclearDate?: string;
 }
 
 // The guest in question had already checked in when the room was first mentioned.
@@ -75,7 +79,36 @@ function bookedStay(cited: Entry[], entries: Entry[], stays: Interpretation["sta
   return undefined;
 }
 
-export function departureFindings(thread: Thread, cited: Entry[], entries: Entry[], stays: Interpretation["stays"]): Finding {
+// Every calendar date the words can mean. More than one, or none, is for the reader to settle.
+function possibleDates({ quote, kind }: Thread["relativeDates"][number], entry: Entry, translation: string) {
+  if (!entry.morning) return [];
+  const [date, time] = entry.localTime?.split(" ") ?? [];
+  // A night log has no clock times, so its words may come from either side of midnight.
+  const written = date ? [date] : [addDays(entry.morning, -1), entry.morning];
+  let dates: string[] = [];
+  if (kind === "next_day") {
+    // After midnight, staff may mean the coming morning or the calendar day after it.
+    dates = [...(time && time <= "07:00" ? [date] : []), ...written.map((day) => addDays(day, 1))];
+  } else if (kind === "coming_weekday") {
+    const weekdaysIn = (text: string) => WEEKDAYS.filter((day) => text.toLowerCase().includes(day));
+    const words = weekdaysIn(quote).length > 0 ? quote : translation;
+    const named = weekdaysIn(words);
+    if (named.length !== 1) return [];
+    dates = written.flatMap((day) => {
+      const ahead = (WEEKDAYS.indexOf(named[0]) - new Date(day).getUTCDay() + 7) % 7;
+      // "Friday" written on a Friday, and "next Friday" on any day, can also be a week later.
+      return ahead === 0 || /\bnext\b/i.test(words) ? [addDays(day, ahead), addDays(day, ahead + 7)] : [addDays(day, ahead)];
+    });
+  }
+  return [...new Set(dates)].sort();
+}
+
+export function departureFindings(
+  thread: Thread,
+  cited: Entry[],
+  entries: Entry[],
+  { stays, translations }: Pick<Interpretation, "stays" | "translations">,
+): Finding {
   const finding: Finding = { refs: [], sentences: [], warnings: [] };
   const aboutDeparture = thread.relativeDates.some((date) => date.about === "departure");
   // These cannot be judged without knowing how long the guest was due to stay.
@@ -86,31 +119,29 @@ export function departureFindings(thread: Thread, cited: Entry[], entries: Entry
     finding.sentences.push(`The booked stay of ${stay.nights} nights ends on ${formatDate(stay.departure)}.`);
   }
 
-  for (const { id, quote, kind, about } of thread.relativeDates) {
+  for (const relative of thread.relativeDates) {
+    const { id, quote, kind, about } = relative;
+    if (kind === "clear" || quote.search(DATE) >= 0) continue;
     const entry = cited.find((candidate) => candidate.id === id);
     if (!entry) continue;
     // Read days later, "tomorrow" would point at the wrong day without the time it was written.
-    if (kind !== "clear") {
-      const written = entry.localTime ? formatTime(parse(entry.localTime)) : entry.morning && `the night ending ${formatDate(entry.morning)}`;
-      if (written) finding.sentences.push(`"${quote}" was written on ${written}.`);
-    }
-    let dates: string[] = [];
-    if (kind === "next_day" && entry.localTime) {
-      const [date, time] = entry.localTime.split(" ");
-      // After midnight, staff may mean the coming morning or the calendar day after it.
-      dates = time <= "07:00" ? [date, addDays(date, 1)] : [addDays(date, 1)];
-    } else if (kind === "next_day" && entry.morning) {
-      dates = [entry.morning, addDays(entry.morning, 1)];
-    }
+    const dates = possibleDates(relative, entry, translations.find((translation) => translation.id === id)?.text ?? "");
+    const written = entry.localTime ? formatTime(parse(entry.localTime)) : entry.morning && `the night ending ${formatDate(entry.morning)}`;
+    const meaning = dates.length === 1 ? `, and means ${formatDate(dates[0])}` : "";
+    if (written) finding.sentences.push(`"${quote}" was written on ${written}${meaning}.`);
 
     const compared = about === "departure" ? stay : undefined;
     const byBooking = compared ? ` ${compared.id} books ${compared.nights} nights, which ends on ${formatDate(compared.departure)}.` : "";
-    if (kind === "unclear" || (kind === "next_day" && dates.length === 0)) {
+    const warned = finding.warnings.length;
+    if (dates.length === 0) {
       finding.warnings.push(`"${quote}" in ${id} has no clear date.${byBooking}`);
     } else if (dates.length > 1) {
       finding.warnings.push(`"${quote}" in ${id} could mean ${dates.map(formatDate).join(" or ")}.${byBooking}`);
-    } else if (dates.length === 1 && compared && dates[0] !== compared.departure) {
+    } else if (compared && dates[0] !== compared.departure) {
       finding.warnings.push(`"${quote}" in ${id} means ${formatDate(dates[0])}, but${byBooking}`);
+    }
+    if (finding.warnings.length > warned && finding.unclearDate !== "checkout date") {
+      finding.unclearDate = about === "departure" ? "checkout date" : "date";
     }
   }
   return finding;
