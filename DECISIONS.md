@@ -268,6 +268,7 @@ times to find faults that mocked tests cannot show.
   was closed."
 - Command: `npm test -w server`. Before the fix, "does not find a name inside another word" failed;
   after it, all 242 server tests passed.
+- Corrected in commit `50a4921`.
 
 ## Hours 3-6
 
